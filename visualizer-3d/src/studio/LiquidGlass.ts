@@ -58,57 +58,57 @@ void main(void) {
   vec3 V = normalize(cameraPosition - vWorldPos);
   float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
 
-  // Broad glossy Fresnel curve: crystal-clear smoked center -> thick wet liquid-glass rim
-  float fresnel = pow(1.0 - ndotv, 1.85);
-  float sharpEdge = pow(1.0 - ndotv, 3.8);
+  // Per style.md §6.1: Bevel-only Fresnel prevents flat top/bottom faces from
+  // blowing out to solid white at low side-elevation camera angles.
+  float bevelMask = 1.0 - smoothstep(0.55, 0.90, abs(N.y));
+  float fresnel = pow(1.0 - ndotv, 2.2) * (0.14 + 0.86 * bevelMask);
+  float sharpEdge = pow(1.0 - ndotv, 4.4) * bevelMask;
 
-  // Two opposing chromatic studio softboxes matching reference liquid-glass dispersion
-  vec3 Lwarm = normalize(vec3(-0.82, 0.35, 0.45)); // Warm amber-coral rim left/top
-  vec3 Lcool = normalize(vec3(0.42, 0.32, -0.85)); // Cool ice-blue rim opposite
-  vec3 Ltop  = normalize(vec3(-0.22, 0.94, 0.25)); // Overhead studio softbox
+  // Two opposing muted chromatic softboxes (style.md §2: #d98a54 warm copper, #7da8d6 cool steel)
+  vec3 Lwarm = normalize(vec3(-0.80, 0.42, 0.42));
+  vec3 Lcool = normalize(vec3(0.45, 0.36, -0.82));
+  vec3 Ltop  = normalize(vec3(-0.20, 0.95, 0.22));
 
   vec3 Hwarm = normalize(Lwarm + V);
   vec3 Hcool = normalize(Lcool + V);
   vec3 Htop  = normalize(Ltop + V);
 
-  float specWarm = pow(max(dot(N, Hwarm), 0.0), 18.0);
-  float specCool = pow(max(dot(N, Hcool), 0.0), 18.0);
-  float specTop  = pow(max(dot(N, Htop), 0.0), 48.0);
+  float specWarm = pow(max(dot(N, Hwarm), 0.0), 34.0) * bevelMask;
+  float specCool = pow(max(dot(N, Hcool), 0.0), 34.0) * bevelMask;
+  float specTop  = pow(max(dot(N, Htop), 0.0), 64.0) * (0.2 + 0.8 * bevelMask);
 
-  // Strong directional chromatic dispersion along the curved bevel perimeter
-  float warmMask = smoothstep(-0.2, 0.8, dot(N, Lwarm));
-  float coolMask = smoothstep(-0.2, 0.8, dot(N, Lcool));
-  float sideDark = smoothstep(0.15, 0.9, dot(N, normalize(vec3(0.75, -0.05, 0.65))));
+  float warmMask = smoothstep(-0.15, 0.85, dot(N, Lwarm));
+  float coolMask = smoothstep(-0.15, 0.85, dot(N, Lcool));
+  float sideDark = smoothstep(0.15, 0.90, dot(N, normalize(vec3(0.75, -0.05, 0.65))));
 
-  vec3 warmColor = vec3(1.00, 0.58, 0.26); // Rich liquid amber-gold
-  vec3 coolColor = vec3(0.50, 0.82, 1.00); // Crisp liquid ice-blue
-  vec3 silverRim = vec3(0.96, 0.98, 1.00);
+  vec3 warmColor = vec3(0.85, 0.54, 0.33); // #d98a54 muted copper-amber
+  vec3 coolColor = vec3(0.49, 0.66, 0.84); // #7da8d6 muted steel ice-blue
+  vec3 silverRim = vec3(0.84, 0.87, 0.92);
 
-  // Subtle smoked glass interior tint so dot-matrix floor & components shine through
-  vec3 glassBody = mix(vec3(0.05, 0.06, 0.10), uAccent * 0.24, 0.32);
+  // Dark smoked obsidian interior
+  vec3 glassBody = mix(vec3(0.035, 0.042, 0.062), uAccent * 0.14, 0.25);
 
-  // Thick juicy chromatic dispersion wrapped around the curved glass bezel
   vec3 dispersion =
-      warmColor * (fresnel * warmMask * 2.1 + specWarm * 1.45) +
-      coolColor * (fresnel * coolMask * 1.85 + specCool * 1.25) +
-      uAccent   * (fresnel * 0.65);
+      warmColor * (fresnel * warmMask * 0.95 + specWarm * 0.72) +
+      coolColor * (fresnel * coolMask * 0.85 + specCool * 0.65) +
+      uAccent   * (fresnel * 0.28);
 
-  // Crisp silver-white optical rim crescent (like thick curved watch crystal / iOS liquid glass)
-  vec3 rimHighlight = silverRim * (sharpEdge * 1.9 + specTop * 1.25);
+  vec3 rimHighlight = silverRim * (sharpEdge * 0.92 + specTop * 0.68);
 
-  // High-contrast obsidian shadow quadrant on opposite side
-  vec3 color = glassBody + (dispersion + rimHighlight) * uRimStrength * (1.0 - sideDark * 0.42);
+  vec3 rawColor = glassBody + (dispersion + rimHighlight) * uRimStrength * (1.0 - sideDark * 0.45);
 
-  // Subtle translucent wet lens sheen across the top
-  float topMask = smoothstep(0.60, 0.98, N.y);
-  color += mix(warmColor, coolColor, clamp(vUv.x, 0.0, 1.0)) * topMask * 0.11;
+  // Subtle translucent lens sheen on top face only (never clipped white)
+  float topMask = smoothstep(0.72, 0.98, N.y);
+  rawColor += mix(warmColor, coolColor, clamp(vUv.x, 0.0, 1.0)) * topMask * 0.045;
 
-  // Transparent smoked center (~0.24) so dot-matrix & encased modules shine clearly through;
-  // bright glossy rim (~0.98) at grazing angles!
+  // Soft-shoulder luminance clamp (style.md §6.1: silky optical glass, zero white blowout)
+  vec3 color = rawColor / (1.0 + rawColor * 0.58);
+
+  // Clear smoked center (0.16..0.28) showing dot-matrix & internal modules; crisp bevel rim (<=0.84)
   float alpha = clamp(
-    uBaseAlpha + fresnel * 0.82 + sharpEdge * 0.40 + (specWarm + specCool + specTop) * 0.60,
+    uBaseAlpha + fresnel * 0.52 + sharpEdge * 0.28 + (specWarm + specCool + specTop) * 0.26,
     0.16,
-    0.98
+    0.84
   );
 
   gl_FragColor = vec4(color, alpha);

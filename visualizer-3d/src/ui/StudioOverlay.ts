@@ -72,6 +72,7 @@ export class StudioOverlay {
         <div class="brand-cluster">
           <span class="brand-dot"></span>
           <span class="brand-title">Chatbot Scale Lab</span>
+          <span class="brand-sep">/</span>
           <span class="zoom-badge" id="zoomBadge">MACRO</span>
         </div>
 
@@ -108,7 +109,7 @@ export class StudioOverlay {
 
         <div class="controls-section">
           <div class="controls-row">
-            <button class="action-btn primary" id="btnSpike">⚡ Burst +190 Users</button>
+            <button class="action-btn primary" id="btnSpike">Burst +190 Users</button>
             <button class="action-btn" id="btnDrain">Drain → 0</button>
           </div>
           <div class="slider-row">

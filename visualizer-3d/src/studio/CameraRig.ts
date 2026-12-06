@@ -42,8 +42,8 @@ export class CameraRig {
     this.camera.maxZ = 220;
     this.camera.lowerRadiusLimit = 5.5;
     this.camera.upperRadiusLimit = 72;
-    this.camera.lowerBetaLimit = 0.14;
-    this.camera.upperBetaLimit = Math.PI * 0.48;
+    this.camera.lowerBetaLimit = Math.PI * 0.16;
+    this.camera.upperBetaLimit = Math.PI * 0.39;
     this.camera.wheelDeltaPercentage = 0.05;
     this.camera.inertia = 0.78;
     this.camera.panningSensibility = 120;

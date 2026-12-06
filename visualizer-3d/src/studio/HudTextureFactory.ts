@@ -86,7 +86,8 @@ export function roundRect(
 }
 
 /**
- * Draws a sleek obsidian liquid-glass floating nameplate with dual-tone specular edge.
+ * Draws a restrained monochrome hairline dark-glass nameplate (style.md §5.2):
+ * no heavy gradient rims or decorative neon badge rings.
  */
 export function drawMacroNameplate(
   ctx: CanvasRenderingContext2D,
@@ -97,58 +98,46 @@ export function drawMacroNameplate(
   statusText: string,
   accentHex: string,
 ): void {
-  // Soft drop shadow glow
-  roundRect(ctx, 8, 10, w - 16, h - 18, 28);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+  roundRect(ctx, 6, 8, w - 12, h - 14, 18);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
   ctx.fill();
 
-  // Smoked liquid glass body
-  const bgGrad = ctx.createLinearGradient(0, 0, w, h);
-  bgGrad.addColorStop(0, 'rgba(26, 32, 46, 0.90)');
-  bgGrad.addColorStop(0.5, 'rgba(13, 17, 26, 0.92)');
-  bgGrad.addColorStop(1, 'rgba(20, 26, 38, 0.90)');
-  roundRect(ctx, 6, 4, w - 12, h - 16, 28);
-  ctx.fillStyle = bgGrad;
+  roundRect(ctx, 4, 4, w - 8, h - 12, 16);
+  ctx.fillStyle = 'rgba(10, 12, 17, 0.86)';
   ctx.fill();
 
-  // Chromatic glass rim border (warm specular -> silver -> accent)
-  const rimGrad = ctx.createLinearGradient(0, 0, w, h);
-  rimGrad.addColorStop(0, 'rgba(255, 200, 150, 0.65)');
-  rimGrad.addColorStop(0.35, 'rgba(255, 255, 255, 0.35)');
-  rimGrad.addColorStop(1, accentHex);
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = rimGrad;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
   ctx.stroke();
 
-  // Circular/pill liquid-glass index medallion
-  const cx = 48;
-  const cy = (h - 8) / 2;
+  // Crisp top specular hairline
   ctx.beginPath();
-  ctx.arc(cx, cy, 30, 0, Math.PI * 2);
-  const badgeGrad = ctx.createRadialGradient(cx - 10, cy - 10, 4, cx, cy, 32);
-  badgeGrad.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
-  badgeGrad.addColorStop(1, 'rgba(15, 23, 42, 0.72)');
-  ctx.fillStyle = badgeGrad;
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = accentHex;
+  ctx.moveTo(22, 5);
+  ctx.lineTo(w - 22, 5);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = '700 24px "JetBrains Mono", monospace';
-  ctx.textAlign = 'center';
+  // Minimal 8px semantic status dot + plain monospace index (no AI-slop badge ring)
+  ctx.beginPath();
+  ctx.arc(32, 46, 7, 0, Math.PI * 2);
+  ctx.fillStyle = accentHex;
+  ctx.fill();
+
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(indexLabel, cx, cy + 1);
+  ctx.fillStyle = '#6b7280';
+  ctx.font = '600 22px "JetBrains Mono", monospace';
+  ctx.fillText(indexLabel, 50, 47);
 
   // Title & live metric line
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = '700 27px "Inter", sans-serif';
-  ctx.fillText(title, 94, 44);
+  ctx.fillStyle = '#f3f5f8';
+  ctx.font = '600 27px "Inter", sans-serif';
+  ctx.fillText(title, 94, 46);
 
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '600 21px "JetBrains Mono", monospace';
-  ctx.fillText(statusText, 94, 86);
+  ctx.fillStyle = '#9ca3af';
+  ctx.font = '500 21px "JetBrains Mono", monospace';
+  ctx.fillText(statusText, 32, 98);
 }
 
 /**

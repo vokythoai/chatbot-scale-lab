@@ -198,32 +198,42 @@ export abstract class BaseArtifact {
     tag.lastKey = key;
 
     tag.panel.draw((ctx, w, h) => {
-      roundRect(ctx, 4, 4, w - 8, h - 8, 22);
-      if (solid) {
-        const g = ctx.createLinearGradient(0, 0, w, h);
-        g.addColorStop(0, accentHex);
-        g.addColorStop(1, 'rgba(12, 16, 26, 0.88)');
-        ctx.fillStyle = g;
-      } else {
-        ctx.fillStyle = 'rgba(10, 14, 22, 0.78)';
-      }
+      // Per style.md §5: monochrome hairline dark-glass detail tag — zero neon gradient fills
+      roundRect(ctx, 4, 4, w - 8, h - 8, 12);
+      ctx.fillStyle = 'rgba(9, 11, 16, 0.86)';
       ctx.fill();
 
-      ctx.strokeStyle = solid ? 'rgba(255, 255, 255, 0.55)' : accentHex;
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = solid ? accentHex : 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 24px "JetBrains Mono", monospace';
-      ctx.textAlign = 'center';
+      // 6px semantic status dot on the left instead of a neon filled pill
+      ctx.beginPath();
+      ctx.arc(24, h / 2, 6, 0, Math.PI * 2);
+      ctx.fillStyle = accentHex;
+      ctx.fill();
+
+      ctx.fillStyle = '#f3f5f8';
+      ctx.font = '600 22px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, w / 2, h / 2 + 1);
+      ctx.fillText(text, 40, h / 2 + 1);
     });
   }
 
   public update(dt: number, snap: ChatbotSimSnapshot, revealFactor: number): void {
     for (const mat of this.shellMaterials) {
       mat.alpha = 0.28 - revealFactor * 0.16;
+    }
+
+    // Per style.md §5.2: hide noisy secondary detail tags in MACRO overview; reveal cleanly on MESO/MICRO zoom
+    const showDetails = revealFactor > 0.28;
+    for (const tag of this.diegeticTags) {
+      if (!showDetails) {
+        tag.panel.mesh.setEnabled(false);
+      } else {
+        tag.panel.mesh.setEnabled(true);
+      }
     }
 
     this.hudTimer += dt;
@@ -237,7 +247,9 @@ export abstract class BaseArtifact {
           drawMacroNameplate(ctx, w, h, this.meta.indexLabel, title, status, accent);
         });
       }
-      this.updateTags(snap);
+      if (showDetails) {
+        this.updateTags(snap);
+      }
     }
 
     this.onUpdate(dt, snap, revealFactor);
