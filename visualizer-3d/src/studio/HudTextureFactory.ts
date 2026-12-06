@@ -103,41 +103,41 @@ export function drawMacroNameplate(
   ctx.fill();
 
   roundRect(ctx, 4, 4, w - 8, h - 12, 16);
-  ctx.fillStyle = 'rgba(10, 12, 17, 0.86)';
+  ctx.fillStyle = 'rgba(16, 20, 30, 0.90)';
   ctx.fill();
 
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
   ctx.stroke();
 
   // Crisp top specular hairline
   ctx.beginPath();
   ctx.moveTo(22, 5);
   ctx.lineTo(w - 22, 5);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.lineWidth = 1.8;
   ctx.stroke();
 
   // Minimal 8px semantic status dot + plain monospace index (no AI-slop badge ring)
   ctx.beginPath();
-  ctx.arc(32, 46, 7, 0, Math.PI * 2);
+  ctx.arc(32, 46, 7.5, 0, Math.PI * 2);
   ctx.fillStyle = accentHex;
   ctx.fill();
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#6b7280';
-  ctx.font = '600 22px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 23px "JetBrains Mono", monospace';
   ctx.fillText(indexLabel, 50, 47);
 
-  // Title & live metric line
-  ctx.fillStyle = '#f3f5f8';
-  ctx.font = '600 27px "Inter", sans-serif';
-  ctx.fillText(title, 94, 46);
+  // Crisp high-legibility white title & light-slate live metric line
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 30px "Inter", sans-serif';
+  ctx.fillText(title, 96, 46);
 
-  ctx.fillStyle = '#9ca3af';
-  ctx.font = '500 21px "JetBrains Mono", monospace';
-  ctx.fillText(statusText, 32, 98);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 23px "JetBrains Mono", monospace';
+  ctx.fillText(statusText, 32, 102);
 }
 
 /**

@@ -19,8 +19,8 @@ Derived from the dark obsidian liquid-glass capsule reference:
 ### Surfaces & Borders
 | Token | Value | Usage |
 |---|---|---|
-| `--bg-canvas` | `#000000` | WebGL clear color & page ground |
-| `--bg-dot` | `#1c212b` | Subtle dot-matrix grid points |
+| `--bg-canvas` | `#05070b` | WebGL clear color & page ground |
+| `--bg-dot` | `#242b38` | Tiled (`WRAP_ADDRESSMODE`) dot-matrix grid points visible through glass |
 | `--surface-panel` | `rgba(12, 14, 19, 0.78)` | Primary HUD cards & bars (`backdrop-filter: blur(20px)`) |
 | `--surface-elevated` | `rgba(22, 26, 35, 0.84)` | Interactive buttons, active tabs |
 | `--surface-inset` | `rgba(0, 0, 0, 0.45)` | Code/manifest paths, segmented tracks |

@@ -11,6 +11,7 @@ import {
   Scene,
   ShadowGenerator,
   StandardMaterial,
+  Texture,
   Vector3,
 } from '@babylonjs/core';
 import { STUDIO_COLORS } from './palette';
@@ -167,21 +168,23 @@ function createDotMatrixFloor(scene: Scene): Mesh {
   const tex = new DynamicTexture('obsidianDotTex', { width: size, height: size }, scene, false);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
 
-  ctx.fillStyle = '#030406';
+  ctx.fillStyle = '#05070b';
   ctx.fillRect(0, 0, size, size);
 
   const step = 64;
   for (let y = step / 2; y < size; y += step) {
     for (let x = step / 2; x < size; x += step) {
       ctx.beginPath();
-      ctx.arc(x, y, 11.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#384152';
+      ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.fillStyle = '#242b38';
       ctx.fill();
     }
   }
 
-  tex.uScale = 10;
-  tex.vScale = 10;
+  tex.wrapU = Texture.WRAP_ADDRESSMODE;
+  tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  tex.uScale = 14;
+  tex.vScale = 14;
   tex.anisotropicFilteringLevel = 8;
   tex.update();
 
