@@ -15,9 +15,9 @@ export class GatewayQueueArtifact extends BaseArtifact {
       indexLabel: '02',
       title: 'Gateway & Queue',
       accentHex: STUDIO_COLORS.gatewayQueue,
-      position: new Vector3(-3.6, 0, -4.6),
-      focusOffset: new Vector3(0, 0.7, 0),
-      badgeHeight: 2.8,
+      position: new Vector3(-1.0, 0, -0.4),
+      focusOffset: new Vector3(0, 0.6, 0),
+      badgeHeight: 2.35,
     });
 
     this.buildLiquidPillNode(5.6, 3.6, STUDIO_COLORS.gatewayQueue, {

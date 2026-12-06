@@ -18,9 +18,9 @@ export class AutoscalerBrainArtifact extends BaseArtifact {
       indexLabel: '03',
       title: 'Autoscaler Brain',
       accentHex: STUDIO_COLORS.autoscaler,
-      position: new Vector3(4.6, 0, -4.8),
-      focusOffset: new Vector3(0, 0.7, 0),
-      badgeHeight: 2.85,
+      position: new Vector3(0.4, 0, 5.2),
+      focusOffset: new Vector3(0, 0.6, 0),
+      badgeHeight: 2.4,
     });
 
     // Circular Liquid Glass precision control dial

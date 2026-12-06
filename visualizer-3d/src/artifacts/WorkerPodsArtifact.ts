@@ -16,9 +16,9 @@ export class WorkerPodsArtifact extends BaseArtifact {
       indexLabel: '04',
       title: 'Pod & Node Bays',
       accentHex: STUDIO_COLORS.workerPods,
-      position: new Vector3(-2.0, 0, 4.3),
-      focusOffset: new Vector3(0, 0.7, 0),
-      badgeHeight: 2.75,
+      position: new Vector3(-0.6, 0, -5.6),
+      focusOffset: new Vector3(0, 0.6, 0),
+      badgeHeight: 2.3,
     });
 
     // Wide low-profile liquid-glass orchestration dock with official Kubernetes Pod logo

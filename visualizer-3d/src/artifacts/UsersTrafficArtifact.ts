@@ -16,9 +16,9 @@ export class UsersTrafficArtifact extends BaseArtifact {
       indexLabel: '01',
       title: 'Users & Edge Shield',
       accentHex: STUDIO_COLORS.usersEdge,
-      position: new Vector3(-11.2, 0, -2.0),
-      focusOffset: new Vector3(0, 0.7, 0),
-      badgeHeight: 2.75,
+      position: new Vector3(-8.2, 0, -0.4),
+      focusOffset: new Vector3(0, 0.6, 0),
+      badgeHeight: 2.3,
     });
 
     this.buildLiquidPillNode(5.2, 3.4, STUDIO_COLORS.usersEdge, {

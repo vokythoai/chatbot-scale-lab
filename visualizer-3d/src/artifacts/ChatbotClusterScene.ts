@@ -75,95 +75,95 @@ export class ChatbotClusterScene {
   }
 
   private buildConduits(): void {
-    // 1. Users -> Gateway / Queue
+    // 1. Users (Far Left) -> Gateway / Queue (Center)
     this.conduits.add({
       id: 'users-to-gateway',
       label: 'Chat Requests',
       colorHex: STUDIO_COLORS.usersEdge,
-      radius: 0.12,
+      radius: 0.11,
       points: [
-        new Vector3(-8.5, 0.34, -2.2),
-        new Vector3(-7.3, 0.34, -3.5),
-        new Vector3(-6.2, 0.34, -4.4),
+        new Vector3(-5.5, 0.34, -0.4),
+        new Vector3(-4.65, 0.34, -0.4),
+        new Vector3(-3.8, 0.34, -0.4),
       ],
     });
 
-    // 2. Gateway / Queue -> Worker Pods
+    // 2. Gateway / Queue (Center) -> Worker Pods (Lower Center)
     this.conduits.add({
       id: 'gateway-to-workers',
       label: 'Dispatch / Consume',
       colorHex: STUDIO_COLORS.gatewayQueue,
-      radius: 0.12,
+      radius: 0.11,
       points: [
-        new Vector3(-3.3, 0.34, -2.6),
-        new Vector3(-3.1, 0.34, 0.1),
-        new Vector3(-2.6, 0.34, 2.2),
+        new Vector3(-1.0, 0.34, -2.2),
+        new Vector3(-0.8, 0.34, -2.9),
+        new Vector3(-0.6, 0.34, -3.6),
       ],
     });
 
-    // 3. Autoscaler Brain -> Gateway / Queue (Poll lag / concurrency)
+    // 3. Control Plane (Top) -> Gateway / Queue (Poll lag / concurrency)
     this.conduits.add({
       id: 'scaler-to-source',
       label: 'Poll Metric',
       colorHex: STUDIO_COLORS.autoscaler,
-      radius: 0.1,
+      radius: 0.095,
       points: [
-        new Vector3(2.3, 0.36, -4.7),
-        new Vector3(0.6, 0.36, -4.8),
-        new Vector3(-0.8, 0.36, -4.6),
+        new Vector3(-0.5, 0.36, 3.2),
+        new Vector3(-1.0, 0.36, 2.3),
+        new Vector3(-1.0, 0.36, 1.4),
       ],
     });
 
-    // 4. Autoscaler Brain -> Worker Pods (/scale)
+    // 4. Control Plane (Top) -> Worker Pods (/scale, curving cleanly past Gateway)
     this.conduits.add({
       id: 'scaler-to-pods',
       label: 'Patch /scale',
       colorHex: STUDIO_COLORS.autoscaler,
-      radius: 0.13,
+      radius: 0.11,
       points: [
-        new Vector3(3.6, 0.34, -2.6),
-        new Vector3(2.2, 0.34, 0.1),
-        new Vector3(0.9, 0.34, 2.2),
+        new Vector3(1.8, 0.36, 3.4),
+        new Vector3(2.9, 0.36, 0.2),
+        new Vector3(2.3, 0.36, -3.6),
       ],
     });
 
-    // 5. Worker Pods -> vLLM GPU Engine
+    // 5. Worker Pods (Lower Center) -> vLLM GPU Engine (Far Right)
     this.conduits.add({
       id: 'workers-to-llm',
       label: 'LLM Inference',
       colorHex: STUDIO_COLORS.llmEngine,
-      radius: 0.12,
+      radius: 0.11,
       points: [
-        new Vector3(2.7, 0.34, 4.1),
-        new Vector3(4.0, 0.34, 3.85),
-        new Vector3(5.2, 0.34, 3.6),
+        new Vector3(4.1, 0.34, -5.0),
+        new Vector3(5.3, 0.34, -4.1),
+        new Vector3(5.7, 0.34, -3.2),
       ],
     });
 
-    // 6. vLLM GPU Engine -> Autoscaler Brain (Prometheus /metrics in Stage 4-5)
+    // 6. vLLM GPU Engine (Far Right) -> Control Plane (Top, Prometheus /metrics)
     this.conduits.add({
       id: 'llm-to-scaler',
       label: 'Prometheus vLLM Metrics',
       colorHex: STUDIO_COLORS.hpaCyan,
-      radius: 0.1,
+      radius: 0.095,
       points: [
-        new Vector3(7.9, 0.38, 1.3),
-        new Vector3(7.4, 0.38, -1.7),
-        new Vector3(6.2, 0.38, -3.2),
+        new Vector3(7.4, 0.36, 0.2),
+        new Vector3(6.2, 0.36, 3.6),
+        new Vector3(2.6, 0.36, 5.0),
       ],
     });
 
-    // 7. vLLM -> Users SSE Token Stream return loop
+    // 7. vLLM (Right) -> Users (Left) SSE Token Stream return bus along bottom
     this.conduits.add({
       id: 'stream-feedback',
       label: 'SSE Token Stream',
       colorHex: STUDIO_COLORS.workerPods,
-      radius: 0.09,
+      radius: 0.085,
       points: [
-        new Vector3(5.8, 0.28, 5.6),
-        new Vector3(-1.5, 0.28, 7.6),
-        new Vector3(-9.5, 0.28, 5.2),
-        new Vector3(-11.2, 0.28, -0.2),
+        new Vector3(7.6, 0.28, -3.8),
+        new Vector3(5.6, 0.28, -8.5),
+        new Vector3(-6.2, 0.28, -8.5),
+        new Vector3(-8.2, 0.28, -2.1),
       ],
     });
   }

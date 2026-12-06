@@ -17,9 +17,9 @@ export class LlmEngineArtifact extends BaseArtifact {
       indexLabel: '05',
       title: 'vLLM / GPU Engine',
       accentHex: STUDIO_COLORS.llmEngine,
-      position: new Vector3(8.2, 0, 3.4),
-      focusOffset: new Vector3(0, 0.7, 0),
-      badgeHeight: 2.85,
+      position: new Vector3(7.6, 0, -1.8),
+      focusOffset: new Vector3(0, 0.6, 0),
+      badgeHeight: 2.35,
     });
 
     // Sleek low-profile Liquid-Glass vLLM Engine capsule with official vLLM logo

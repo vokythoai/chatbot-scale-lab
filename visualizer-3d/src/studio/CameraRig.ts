@@ -16,10 +16,10 @@ export interface CameraPreset {
 }
 
 export const OVERVIEW_PRESET: CameraPreset = {
-  target: new Vector3(-0.9, 0.65, -0.3),
-  alpha: Math.PI * 0.34,
-  beta: Math.PI * 0.31,
-  radius: 40.5,
+  target: new Vector3(-1.15, 0.3, -0.4),
+  alpha: -Math.PI * 0.5, // Standard architectural front-on view: -X = Left, +X = Right, +Z = Top Control Plane
+  beta: Math.PI * 0.28,
+  radius: 43,
 };
 
 export class CameraRig {
@@ -65,9 +65,9 @@ export class CameraRig {
     this.focusedId = id;
     this.animateTo({
       target: pos.clone(),
-      alpha: Math.PI * 0.33,
-      beta: Math.PI * 0.32,
-      radius: tier === 'micro' ? 11.5 : 17.5,
+      alpha: -Math.PI * 0.5,
+      beta: Math.PI * 0.27,
+      radius: tier === 'micro' ? 12.0 : 18.0,
     });
   }
 

@@ -128,7 +128,7 @@ export abstract class BaseArtifact {
         texWidth: 256,
         texHeight: 256,
         position: new Vector3(icon.offsetX, 0.49, oz),
-        rotation: new Vector3(Math.PI / 2, Math.PI * 0.84, 0),
+        rotation: new Vector3(Math.PI / 2, 0, 0),
         billboard: false,
       });
       this.setNodeIcon(icon.id, accentHex);
@@ -165,7 +165,7 @@ export abstract class BaseArtifact {
         texWidth: 256,
         texHeight: 256,
         position: new Vector3(-0.95, 0.49, 0),
-        rotation: new Vector3(Math.PI / 2, Math.PI * 0.84, 0),
+        rotation: new Vector3(Math.PI / 2, 0, 0),
         billboard: false,
       });
       this.setNodeIcon(icon, accentHex);
