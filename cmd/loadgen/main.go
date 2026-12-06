@@ -42,14 +42,16 @@ func main() {
 	defer cancel()
 
 	var (
-		activeUsers  atomic.Int64
-		okCount      atomic.Uint64
-		rateLimCount atomic.Uint64
-		blockedCount atomic.Uint64
-		errCount     atomic.Uint64
-		cacheHits    atomic.Uint64
-		mu           sync.Mutex
-		latencies    []float64
+		activeUsers   atomic.Int64
+		okCount       atomic.Uint64
+		rateLimCount  atomic.Uint64
+		blockedCount  atomic.Uint64
+		errCount      atomic.Uint64
+		cacheHits     atomic.Uint64
+		mu            sync.Mutex
+		latencies     []float64
+		hitLatencies  []float64
+		missLatencies []float64
 	)
 
 	fmt.Printf("🚀 Chatbot LoadGen -> %s (Host=%q) | peak_users=%d | ramp=%s | duration=%s\n",
@@ -136,11 +138,17 @@ func main() {
 						errCount.Add(1)
 					} else {
 						okCount.Add(1)
-						if bytes.Contains(body, []byte(`"cache_hit":true`)) {
+						isHit := bytes.Contains(body, []byte(`"cache_hit":true`))
+						if isHit {
 							cacheHits.Add(1)
 						}
 						mu.Lock()
 						latencies = append(latencies, lat)
+						if isHit {
+							hitLatencies = append(hitLatencies, lat)
+						} else {
+							missLatencies = append(missLatencies, lat)
+						}
 						mu.Unlock()
 					}
 				case http.StatusTooManyRequests:
@@ -164,13 +172,15 @@ func main() {
 	wg.Wait()
 	close(doneTick)
 	sort.Float64s(latencies)
+	sort.Float64s(hitLatencies)
+	sort.Float64s(missLatencies)
 
-	pct := func(p float64) float64 {
-		if len(latencies) == 0 {
+	pct := func(vals []float64, p float64) float64 {
+		if len(vals) == 0 {
 			return 0
 		}
-		idx := int(float64(len(latencies)-1) * p)
-		return latencies[idx]
+		idx := int(float64(len(vals)-1) * p)
+		return vals[idx]
 	}
 
 	fmt.Println("\n========== LOAD TEST SUMMARY ==========")
@@ -178,8 +188,12 @@ func main() {
 	fmt.Printf("  429 RateLimit : %d\n", rateLimCount.Load())
 	fmt.Printf("  400 Guardrail : %d\n", blockedCount.Load())
 	fmt.Printf("  5xx / Timeout : %d\n", errCount.Load())
-	fmt.Printf("  Latency P50   : %.0f ms\n", pct(0.50))
-	fmt.Printf("  Latency P95   : %.0f ms\n", pct(0.95))
-	fmt.Printf("  Latency P99   : %.0f ms\n", pct(0.99))
+	fmt.Printf("  Latency P50   : %.0f ms\n", pct(latencies, 0.50))
+	fmt.Printf("  Latency P95   : %.0f ms\n", pct(latencies, 0.95))
+	fmt.Printf("  Latency P99   : %.0f ms\n", pct(latencies, 0.99))
+	if len(hitLatencies) > 0 {
+		fmt.Printf("  Cache Hit P99 : %.0f ms (n=%d)\n", pct(hitLatencies, 0.99), len(hitLatencies))
+		fmt.Printf("  LLM Miss P99  : %.0f ms (n=%d)\n", pct(missLatencies, 0.99), len(missLatencies))
+	}
 	fmt.Println("=======================================")
 }

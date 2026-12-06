@@ -5,6 +5,7 @@ metadata:
   name: mock-vllm
   namespace: chatbot-lab
 spec:
+  replicas: 3
   selector:
     matchLabels:
       app: mock-vllm
@@ -72,6 +73,17 @@ spec:
     - port: 8000
       targetPort: 8000
 ---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: mock-vllm-pdb
+  namespace: chatbot-lab
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: mock-vllm
+---
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -80,9 +92,9 @@ metadata:
 spec:
   scaleTargetRef:
     name: mock-vllm
-  pollingInterval: 10
-  minReplicaCount: 1
-  maxReplicaCount: 6
+  pollingInterval: 5
+  minReplicaCount: 3
+  maxReplicaCount: 8
   advanced:
     horizontalPodAutoscalerConfig:
       behavior:
@@ -96,7 +108,7 @@ spec:
       metadata:
         serverAddress: http://prometheus.chatbot-lab.svc.cluster.local:9090
         query: sum(vllm_num_requests_waiting{app="mock-vllm"})
-        threshold: "4"
+        threshold: "2"
     - type: prometheus
       metricType: Value
       metadata:
