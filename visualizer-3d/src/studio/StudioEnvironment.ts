@@ -162,35 +162,36 @@ function createDotMatrixFloor(scene: Scene): Mesh {
   floor.position.y = -0.02;
   floor.receiveShadows = true;
 
-  // Dark obsidian dot-matrix canvas matching reference screenshot
+  // Bold dark obsidian dot-matrix canvas matching reference liquid-glass screenshot
   const size = 512;
-  const tex = new DynamicTexture('obsidianDotTex', { width: size, height: size }, scene, true);
+  const tex = new DynamicTexture('obsidianDotTex', { width: size, height: size }, scene, false);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
 
-  ctx.fillStyle = '#050608';
+  ctx.fillStyle = '#030406';
   ctx.fillRect(0, 0, size, size);
 
-  const step = 32;
+  const step = 64;
   for (let y = step / 2; y < size; y += step) {
     for (let x = step / 2; x < size; x += step) {
       ctx.beginPath();
-      ctx.arc(x, y, 4.4, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.26)';
+      ctx.arc(x, y, 11.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#384152';
       ctx.fill();
     }
   }
 
-  tex.uScale = 22;
-  tex.vScale = 22;
+  tex.uScale = 10;
+  tex.vScale = 10;
   tex.anisotropicFilteringLevel = 8;
   tex.update();
 
   const floorMat = new StandardMaterial('studioFloorMat', scene);
   floorMat.diffuseTexture = tex;
   floorMat.emissiveTexture = tex;
-  floorMat.emissiveColor = new Color3(0.85, 0.88, 0.95);
+  floorMat.emissiveColor = new Color3(1, 1, 1);
   floorMat.specularColor = Color3.Black();
   floorMat.disableLighting = true;
+  floorMat.fogEnabled = false;
   floor.material = floorMat;
 
   return floor;

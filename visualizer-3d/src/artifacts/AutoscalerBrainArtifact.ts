@@ -23,21 +23,8 @@ export class AutoscalerBrainArtifact extends BaseArtifact {
       badgeHeight: 2.85,
     });
 
-    // Circular liquid-glass precision control dial (replaces tall housing box!)
+    // Circular Liquid Glass precision control dial
     this.buildLiquidDialNode(4.4, STUDIO_COLORS.autoscaler, 'autoscaler');
-
-    // Low translucent dome lens covering the dial
-    const shellMat = mats.cutawayShell('scalerDome', STUDIO_COLORS.autoscaler, 0.24);
-    this.registerShell(shellMat);
-    const dome = MeshBuilder.CreateCylinder(
-      'scalerGlassLens',
-      { diameter: 4.1, height: 0.14, tessellation: 48 },
-      scene,
-    );
-    dome.parent = this.root;
-    dome.position.y = 0.42;
-    dome.material = shellMat;
-    this.registerPickable(dome);
 
     // Rotating luminous KEDA sweep needle around the icon orb
     this.radarArm = new TransformNode('kedaRadarArm', scene);

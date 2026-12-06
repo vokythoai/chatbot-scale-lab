@@ -166,29 +166,22 @@ export function drawLiquidIconDisc(
   const cy = h / 2;
   const r = Math.min(w, h) * 0.44;
 
-  // Smoked translucent circle background
-  const discGrad = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
-  discGrad.addColorStop(0, 'rgba(52, 60, 78, 0.85)');
-  discGrad.addColorStop(0.7, 'rgba(16, 20, 30, 0.92)');
-  discGrad.addColorStop(1, 'rgba(8, 10, 16, 0.95)');
+  // Transparent background so the real 3D Liquid Glass orb shines through!
+  // Crisp thin silver-glass specular inner meniscus ring (just like the reference orb)
+  const ringGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  ringGrad.addColorStop(0, 'rgba(255, 220, 185, 0.92)');
+  ringGrad.addColorStop(0.5, 'rgba(241, 245, 249, 0.85)');
+  ringGrad.addColorStop(1, 'rgba(147, 197, 253, 0.85)');
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = discGrad;
-  ctx.fill();
-
-  // Bright silver-glass specular bezel ring
-  const ringGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-  ringGrad.addColorStop(0, 'rgba(255, 212, 168, 0.92)');
-  ringGrad.addColorStop(0.45, 'rgba(241, 245, 249, 0.88)');
-  ringGrad.addColorStop(1, accentHex);
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 8;
   ctx.strokeStyle = ringGrad;
   ctx.stroke();
 
-  // Warm-amber -> white -> ice-blue/accent glowing icon fill
+  // Warm-amber -> crisp white -> ice-blue glowing icon fill
   const iconGrad = ctx.createLinearGradient(cx + r * 0.4, cy - r * 0.4, cx - r * 0.4, cy + r * 0.4);
   iconGrad.addColorStop(0, '#ff8f5c');
-  iconGrad.addColorStop(0.42, '#f8fafc');
+  iconGrad.addColorStop(0.42, '#ffffff');
   iconGrad.addColorStop(1, accentHex);
 
   ctx.save();
