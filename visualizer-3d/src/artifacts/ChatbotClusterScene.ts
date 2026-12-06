@@ -1,4 +1,4 @@
-import { Engine, PointerEventTypes, Scene, Tools, Vector3 } from '@babylonjs/core';
+import { Engine, Matrix, PointerEventTypes, Scene, Tools, Vector3 } from '@babylonjs/core';
 import type { ChatbotScaleEngine } from '../engine/ChatbotScaleEngine';
 import type { ChatbotSimSnapshot, ComponentId, ZoomTier } from '../engine/types';
 import { CameraRig } from '../studio/CameraRig';
@@ -6,7 +6,13 @@ import { ConduitNetwork } from '../studio/FlowConduit';
 import { STUDIO_COLORS, StudioMaterialFactory } from '../studio/palette';
 import { createStudioEnvironment } from '../studio/StudioEnvironment';
 import { AutoscalerBrainArtifact } from './AutoscalerBrainArtifact';
-import type { BaseArtifact } from './BaseArtifact';
+import type { ArtifactLabelInfo, BaseArtifact } from './BaseArtifact';
+
+export interface ProjectedNodeLabel extends ArtifactLabelInfo {
+  screenX: number;
+  screenY: number;
+  inView: boolean;
+}
 import { GatewayQueueArtifact } from './GatewayQueueArtifact';
 import { LlmEngineArtifact } from './LlmEngineArtifact';
 import { UsersTrafficArtifact } from './UsersTrafficArtifact';
@@ -199,16 +205,95 @@ export class ChatbotClusterScene {
     return this.soloId;
   }
 
-  public exportStudioPng(filename = 'keda-chatbot-scale-3d.png'): void {
+  public getProjectedLabels(): ProjectedNodeLabel[] {
+    const cssW = this.canvas.clientWidth || window.innerWidth;
+    const cssH = this.canvas.clientHeight || window.innerHeight;
+    const viewport = this.cameraRig.camera.viewport.toGlobal(cssW, cssH);
+    const transform = this.scene.getTransformMatrix();
+    const out: ProjectedNodeLabel[] = [];
+
+    for (const art of this.artifacts.values()) {
+      const info = art.getLabelInfo();
+      const proj = Vector3.Project(info.anchorWorld, Matrix.Identity(), transform, viewport);
+      const inView =
+        info.visible && proj.z >= 0 && proj.z <= 1 && proj.x >= -120 && proj.x <= cssW + 120 && proj.y >= -80 && proj.y <= cssH + 80;
+      out.push({
+        ...info,
+        screenX: proj.x,
+        screenY: proj.y,
+        inView,
+      });
+    }
+    return out;
+  }
+
+  public exportStudioPng(filename = 'chatbot-scale-3d.png'): void {
+    const labels = this.getProjectedLabels();
+    const cssW = this.canvas.clientWidth || window.innerWidth;
+    const cssH = this.canvas.clientHeight || window.innerHeight;
+
     Tools.CreateScreenshotUsingRenderTarget(
       this.engine,
       this.cameraRig.camera,
       { precision: 2 },
       (dataUrl) => {
-        const a = document.createElement('a');
-        a.href = dataUrl;
-        a.download = filename;
-        a.click();
+        const img = new Image();
+        img.onload = () => {
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = img.width;
+          outCanvas.height = img.height;
+          const ctx = outCanvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0);
+            const sx = img.width / cssW;
+            const sy = img.height / cssH;
+            for (const lbl of labels) {
+              if (!lbl.inView) continue;
+              const cx = lbl.screenX * sx;
+              const by = lbl.screenY * sy;
+              ctx.save();
+              ctx.font = `600 ${Math.round(12 * sx)}px Inter, sans-serif`;
+              const titleW = ctx.measureText(`${lbl.indexLabel}  ${lbl.title}`).width;
+              ctx.font = `500 ${Math.round(10.5 * sx)}px "JetBrains Mono", monospace`;
+              const statW = ctx.measureText(lbl.status).width;
+              const bw = Math.max(titleW, statW) + 34 * sx;
+              const bh = 44 * sy;
+              const bx = cx - bw / 2;
+              const topY = by - bh;
+
+              ctx.fillStyle = 'rgba(12, 14, 20, 0.88)';
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+              ctx.lineWidth = Math.max(1, sx);
+              ctx.beginPath();
+              ctx.roundRect(bx, topY, bw, bh, 8 * sx);
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.arc(bx + 12 * sx, topY + 15 * sy, 3 * sx, 0, Math.PI * 2);
+              ctx.fillStyle = lbl.accent;
+              ctx.fill();
+
+              ctx.fillStyle = '#94a3b8';
+              ctx.font = `600 ${Math.round(10 * sx)}px "JetBrains Mono", monospace`;
+              ctx.fillText(lbl.indexLabel, bx + 20 * sx, topY + 18.5 * sy);
+
+              ctx.fillStyle = '#f3f5f8';
+              ctx.font = `600 ${Math.round(12 * sx)}px Inter, sans-serif`;
+              ctx.fillText(lbl.title, bx + 38 * sx, topY + 19 * sy);
+
+              ctx.fillStyle = '#9ca3af';
+              ctx.font = `500 ${Math.round(10.5 * sx)}px "JetBrains Mono", monospace`;
+              ctx.fillText(lbl.status, bx + 12 * sx, topY + 35 * sy);
+              ctx.restore();
+            }
+          }
+          const a = document.createElement('a');
+          a.href = outCanvas.toDataURL('image/png');
+          a.download = filename;
+          a.click();
+        };
+        img.src = dataUrl;
       },
     );
   }

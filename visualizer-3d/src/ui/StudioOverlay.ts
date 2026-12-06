@@ -44,6 +44,10 @@ export class StudioOverlay {
   private elAutoWaveBtn!: HTMLButtonElement;
   private elSoloBtn!: HTMLButtonElement;
   private elToast!: HTMLElement;
+  private nodeLabelEls = new Map<
+    ComponentId,
+    { root: HTMLButtonElement; dot: HTMLSpanElement; title: HTMLSpanElement; status: HTMLSpanElement }
+  >();
 
   constructor(
     private readonly root: HTMLElement,
@@ -68,6 +72,8 @@ export class StudioOverlay {
     ).join('');
 
     this.root.innerHTML = `
+      <div class="node-labels-layer" id="nodeLabelsLayer"></div>
+
       <div class="hud-top-bar">
         <div class="brand-cluster">
           <span class="brand-dot"></span>
@@ -188,6 +194,46 @@ export class StudioOverlay {
     this.root.querySelectorAll<HTMLButtonElement>('.dock-btn[data-comp]').forEach((btn) => {
       this.dockButtons.set(btn.dataset.comp as ComponentId, btn);
     });
+
+    // Create crisp native Retina DOM node labels projected from 3D anchors
+    const layer = this.root.querySelector<HTMLElement>('#nodeLabelsLayer')!;
+    for (const c of COMPONENT_DOCK) {
+      const btn = document.createElement('button');
+      btn.className = 'node-label';
+      btn.type = 'button';
+
+      const head = document.createElement('div');
+      head.className = 'nl-head';
+
+      const dot = document.createElement('span');
+      dot.className = 'nl-dot';
+
+      const idx = document.createElement('span');
+      idx.className = 'nl-idx';
+      idx.textContent = c.label.slice(0, 2);
+
+      const title = document.createElement('span');
+      title.className = 'nl-title';
+      title.textContent = c.label.slice(3);
+
+      head.append(dot, idx, title);
+
+      const status = document.createElement('div');
+      status.className = 'nl-status';
+
+      btn.append(head, status);
+      btn.addEventListener('click', () => {
+        this.selectedComponent = c.id;
+        if (this.cluster.getSoloComponent()) {
+          this.cluster.setSoloComponent(c.id);
+        } else {
+          this.cluster.cameraRig.focusComponent(c.id, 'micro');
+        }
+        this.syncDockUI();
+      });
+      layer.appendChild(btn);
+      this.nodeLabelEls.set(c.id, { root: btn, dot, title, status });
+    }
   }
 
   private bindEvents(): void {
@@ -351,6 +397,23 @@ export class StudioOverlay {
   }
 
   public updateFromSnapshot(snap: ChatbotSimSnapshot): void {
+    // Sync crisp native-Retina projected HTML labels with 3D node positions
+    for (const lbl of this.cluster.getProjectedLabels()) {
+      const el = this.nodeLabelEls.get(lbl.id);
+      if (!el) continue;
+      if (!lbl.inView) {
+        el.root.style.opacity = '0';
+        el.root.style.pointerEvents = 'none';
+        continue;
+      }
+      el.root.style.opacity = '1';
+      el.root.style.pointerEvents = 'auto';
+      el.root.style.transform = `translate3d(${Math.round(lbl.screenX)}px, ${Math.round(lbl.screenY)}px, 0) translate(-50%, -100%)`;
+      el.dot.style.background = lbl.accent;
+      if (el.title.textContent !== lbl.title) el.title.textContent = lbl.title;
+      if (el.status.textContent !== lbl.status) el.status.textContent = lbl.status;
+    }
+
     this.elMetricUsers.textContent = String(snap.concurrentUsers);
     this.elMetricCpu.textContent = `${snap.cpuUtilPerc.toFixed(0)}%`;
     this.elMetricCpu.className = `m-val ${snap.stage === 1 && snap.timeoutRatePerc > 15 ? 'warn' : ''}`;

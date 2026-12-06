@@ -134,7 +134,7 @@ export function createStudioHudPanel(
   if (options.billboard) mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
   mesh.isPickable = false;
 
-  const texture = new DynamicTexture(`${name}_tex`, { width: texW, height: texH }, scene, false);
+  const texture = new DynamicTexture(`${name}_tex`, { width: texW, height: texH }, scene, true);
   texture.hasAlpha = true;
   texture.anisotropicFilteringLevel = 8;
 

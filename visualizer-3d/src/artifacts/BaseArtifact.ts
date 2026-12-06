@@ -10,7 +10,6 @@ import {
 import type { ChatbotSimSnapshot, ComponentId } from '../engine/types';
 import {
   createStudioHudPanel,
-  drawMacroNameplate,
   renderOfficialLogoOnPanel,
   roundRect,
   type HudPanelHandle,
@@ -18,6 +17,16 @@ import {
 } from '../studio/HudTextureFactory';
 import { createLiquidGlassMaterial, createLiquidPillMesh } from '../studio/LiquidGlass';
 import type { StudioMaterialFactory } from '../studio/palette';
+
+export interface ArtifactLabelInfo {
+  id: ComponentId;
+  indexLabel: string;
+  title: string;
+  status: string;
+  accent: string;
+  anchorWorld: Vector3;
+  visible: boolean;
+}
 
 export interface ArtifactMeta {
   id: ComponentId;
@@ -41,10 +50,9 @@ export abstract class BaseArtifact {
 
   protected readonly shellMaterials: PBRMaterial[] = [];
   protected readonly diegeticTags: DiegeticTag[] = [];
-  protected readonly macroBadge: HudPanelHandle;
   private iconPanel: HudPanelHandle | null = null;
   private lastIconKey = '';
-  private lastBadgeKey = '';
+  private lastMacroInfo = { title: '', status: '', accent: '#94a3b8' };
   private hudTimer = 0;
 
   constructor(
@@ -57,16 +65,19 @@ export abstract class BaseArtifact {
     this.meta = meta;
     this.root = new TransformNode(`artifact_${meta.id}`, scene);
     this.root.position.copyFrom(meta.position);
+    this.lastMacroInfo = { title: meta.title, status: '', accent: meta.accentHex };
+  }
 
-    this.macroBadge = createStudioHudPanel(scene, `${meta.id}_macroBadge`, this.root, {
-      worldWidth: 4.3,
-      worldHeight: 0.94,
-      texWidth: 720,
-      texHeight: 158,
-      position: new Vector3(0, meta.badgeHeight, 0),
-      billboard: true,
-    });
-    this.macroBadge.mesh.renderingGroupId = 1;
+  public getLabelInfo(): ArtifactLabelInfo {
+    return {
+      id: this.id,
+      indexLabel: this.meta.indexLabel,
+      title: this.lastMacroInfo.title,
+      status: this.lastMacroInfo.status,
+      accent: this.lastMacroInfo.accent,
+      anchorWorld: this.root.position.add(new Vector3(0, this.meta.badgeHeight * 0.72, 0)),
+      visible: this.root.isEnabled(),
+    };
   }
 
   public getFocusPoint(): Vector3 {
@@ -247,14 +258,7 @@ export abstract class BaseArtifact {
     this.hudTimer += dt;
     if (this.hudTimer >= 0.14) {
       this.hudTimer = 0;
-      const { title, status, accent } = this.getMacroInfo(snap);
-      const badgeKey = `${title}|${status}|${accent}`;
-      if (badgeKey !== this.lastBadgeKey) {
-        this.lastBadgeKey = badgeKey;
-        this.macroBadge.draw((ctx, w, h) => {
-          drawMacroNameplate(ctx, w, h, this.meta.indexLabel, title, status, accent);
-        });
-      }
+      this.lastMacroInfo = this.getMacroInfo(snap);
       if (showDetails) {
         this.updateTags(snap);
       }
