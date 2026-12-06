@@ -1,0 +1,169 @@
+# Stage 02: KEDA HTTP Add-on (Scale-to-Zero + Concurrency-Based Scaling via HTTP Interceptor)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-vllm
+  namespace: chatbot-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mock-vllm
+  template:
+    metadata:
+      labels:
+        app: mock-vllm
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: mock-vllm
+          image: keda-lab/mock-vllm:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: MAX_CONCURRENT_BATCH
+              value: "6"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "400m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-vllm
+  namespace: chatbot-lab
+spec:
+  selector:
+    app: mock-vllm
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chatbot-api
+  namespace: chatbot-lab
+spec:
+  selector:
+    matchLabels:
+      app: chatbot-api
+  template:
+    metadata:
+      labels:
+        app: chatbot-api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: chatbot-api
+          image: keda-lab/chatbot-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 2
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: LLM_ENDPOINT
+              value: "http://mock-vllm:8000/v1/chat/completions"
+            - name: MAX_INFLIGHT
+              value: "8"
+          resources:
+            requests:
+              cpu: "150m"
+              memory: "128Mi"
+            limits:
+              cpu: "400m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chatbot-api
+  namespace: chatbot-lab
+spec:
+  selector:
+    app: chatbot-api
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# Expose KEDA HTTP Interceptor on NodePort 30080 so localhost:8080 routes through Interceptor!
+apiVersion: v1
+kind: Service
+metadata:
+  name: chatbot-http-interceptor-entry
+  namespace: keda
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/component: interceptor
+    app.kubernetes.io/name: http-add-on
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080
+---
+# KEDA HTTP Add-on: buffers requests during 0->1 cold start & scales by pending/concurrent HTTP load
+apiVersion: http.keda.sh/v1alpha1
+kind: HTTPScaledObject
+metadata:
+  name: chatbot-api-http-scaler
+  namespace: chatbot-lab
+spec:
+  hosts:
+    - chat.local
+    - localhost
+  scaleTargetRef:
+    name: chatbot-api
+    kind: Deployment
+    apiVersion: apps/v1
+    service: chatbot-api
+    port: 8080
+  replicas:
+    min: 0
+    max: 10
+  scaledownPeriod: 60
+  scalingMetric:
+    concurrency:
+      targetValue: 4

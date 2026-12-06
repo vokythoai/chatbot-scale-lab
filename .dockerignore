@@ -1,0 +1,9 @@
+.git
+.github
+visualizer-3d
+stages
+docs
+*.md
+Makefile
+kind-config.yaml
+.DS_Store

@@ -1,0 +1,28 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: keda-chatbot-lab
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8080
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      - containerPort: 30090
+        hostPort: 9090
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      - containerPort: 30379
+        hostPort: 6379
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      - containerPort: 30566
+        hostPort: 4566
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+  - role: worker
+    labels:
+      workload: cpu-general
+  - role: worker
+    labels:
+      workload: gpu-simulated

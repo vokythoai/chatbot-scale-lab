@@ -1,0 +1,20 @@
+{
+  "name": "keda-chatbot-3d-visualizer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Clean Isometric Studio 3D interactive visualizer (Babylon.js) for 5-Stage KEDA Chatbot Scaling — Dual-Mode Simulation & Live K8s Telemetry",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5180",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5180",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^7.35.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3"
+  }
+}

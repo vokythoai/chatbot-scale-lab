@@ -1,0 +1,250 @@
+# Stage 04: Mock vLLM + KEDA Prometheus/Cron Multi-Trigger + Asymmetric Scaling + Pause Pods
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: overprovisioning-low-priority
+value: -10
+globalDefault: false
+description: "Sacrificial low-priority class for CPU headroom pause pods"
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: chatbot-high-priority
+value: 1000
+globalDefault: false
+description: "High-priority class for real chatbot workloads that preempt pause pods"
+---
+# Controlled Over-provisioning (Headroom) for CPU workers ONLY — eliminates node-startup lag!
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cluster-overprovisioner
+  namespace: chatbot-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cluster-overprovisioner
+  template:
+    metadata:
+      labels:
+        app: cluster-overprovisioner
+    spec:
+      priorityClassName: overprovisioning-low-priority
+      nodeSelector:
+        workload: cpu-general
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+---
+# Self-hosted LLM (Mock vLLM) — replicas intentionally omitted so KEDA owns desired replica count
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-vllm
+  namespace: chatbot-lab
+spec:
+  selector:
+    matchLabels:
+      app: mock-vllm
+  template:
+    metadata:
+      labels:
+        app: mock-vllm
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      priorityClassName: chatbot-high-priority
+      nodeSelector:
+        workload: gpu-simulated
+      terminationGracePeriodSeconds: 50
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: mock-vllm
+          image: keda-lab/mock-vllm:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            failureThreshold: 15
+            periodSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 2
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: MAX_CONCURRENT_BATCH
+              value: "6"
+            - name: BASE_TTFT_MS
+              value: "250"
+            - name: TOKEN_INTERVAL_MS
+              value: "25"
+            - name: MODEL_LOAD_DELAY_SEC
+              value: "5"
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-vllm
+  namespace: chatbot-lab
+spec:
+  selector:
+    app: mock-vllm
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+# KEDA Multi-Trigger: Prometheus (vllm waiting queue + Value-mode KV cache) + Cron Pre-warming
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: mock-vllm-prometheus-scaler
+  namespace: chatbot-lab
+spec:
+  scaleTargetRef:
+    name: mock-vllm
+  pollingInterval: 10
+  minReplicaCount: 1 # Warm floor replica; slow scale-down is enforced by HPA stabilizationWindowSeconds below
+  maxReplicaCount: 6
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - type: Percent
+              value: 100
+              periodSeconds: 15
+        scaleDown:
+          stabilizationWindowSeconds: 300 # Asymmetric slow scale-down protects KV-cache & avoids model reload flapping
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 60
+  triggers:
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://prometheus.chatbot-lab.svc.cluster.local:9090
+        query: sum(vllm_num_requests_waiting{app="mock-vllm"})
+        threshold: "4"
+    - type: prometheus
+      metricType: Value # Must be Value (not AverageValue) for ratio metrics like avg(kv_cache) so HPA scales beyond 2 pods!
+      metadata:
+        serverAddress: http://prometheus.chatbot-lab.svc.cluster.local:9090
+        query: avg(vllm_kv_cache_usage_perc{app="mock-vllm"})
+        threshold: "0.75"
+    - type: cron
+      metadata:
+        timezone: Asia/Ho_Chi_Minh
+        start: "0 8 * * 1-5"
+        end: "0 19 * * 1-5"
+        desiredReplicas: "2"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chatbot-api
+  namespace: chatbot-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: chatbot-api
+  template:
+    metadata:
+      labels:
+        app: chatbot-api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      priorityClassName: chatbot-high-priority
+      nodeSelector:
+        workload: cpu-general
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: chatbot-api
+          image: keda-lab/chatbot-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: LLM_ENDPOINT
+              value: "http://mock-vllm:8000/v1/chat/completions"
+            - name: MAX_INFLIGHT
+              value: "40"
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chatbot-entry
+  namespace: chatbot-lab
+spec:
+  type: NodePort
+  selector:
+    app: chatbot-api
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080

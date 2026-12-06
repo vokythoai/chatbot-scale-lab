@@ -1,0 +1,209 @@
+# Stage 05: Production Agentic Chatbot with 6 Operational Guardrail Layers (AWS AIP-C01 & GCP Agentic Architect)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-vllm
+  namespace: chatbot-lab
+spec:
+  selector:
+    matchLabels:
+      app: mock-vllm
+  template:
+    metadata:
+      labels:
+        app: mock-vllm
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      terminationGracePeriodSeconds: 50
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: mock-vllm
+          image: keda-lab/mock-vllm:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            failureThreshold: 15
+            periodSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 2
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: MAX_CONCURRENT_BATCH
+              value: "6"
+            - name: BASE_TTFT_MS
+              value: "250"
+            - name: TOKEN_INTERVAL_MS
+              value: "25"
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-vllm
+  namespace: chatbot-lab
+spec:
+  selector:
+    app: mock-vllm
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: mock-vllm-prod-scaler
+  namespace: chatbot-lab
+spec:
+  scaleTargetRef:
+    name: mock-vllm
+  pollingInterval: 10
+  minReplicaCount: 1
+  maxReplicaCount: 6
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+        scaleDown:
+          stabilizationWindowSeconds: 300
+  triggers:
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://prometheus.chatbot-lab.svc.cluster.local:9090
+        query: sum(vllm_num_requests_waiting{app="mock-vllm"})
+        threshold: "4"
+    - type: prometheus
+      metricType: Value
+      metadata:
+        serverAddress: http://prometheus.chatbot-lab.svc.cluster.local:9090
+        query: avg(vllm_kv_cache_usage_perc{app="mock-vllm"})
+        threshold: "0.75"
+---
+# Edge Chatbot API with full Redis-backed distributed Guardrails enabled across all replicas
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chatbot-api
+  namespace: chatbot-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: chatbot-api
+  template:
+    metadata:
+      labels:
+        app: chatbot-api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: chatbot-api
+          image: keda-lab/chatbot-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: LLM_ENDPOINT
+              value: "http://mock-vllm:8000/v1/chat/completions"
+            - name: REDIS_ADDR
+              value: "redis:6379"
+            - name: ENABLE_MEMORY
+              value: "true"
+            - name: AWS_ENDPOINT_URL
+              value: "http://floci:4566"
+            - name: AWS_DEFAULT_REGION
+              value: "us-east-1"
+            - name: POSTGRES_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: chatbot-memory-secret
+                  key: POSTGRES_DSN
+            - name: MEMORY_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: chatbot-memory-secret
+                  key: MEMORY_AUTH_SECRET
+            - name: MAX_INFLIGHT
+              value: "40"
+            - name: ENABLE_GUARDRAILS
+              value: "true"
+            - name: TOKEN_BUCKET_CAPACITY
+              value: "240"
+            - name: TOKEN_BUCKET_REFILL
+              value: "35"
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: chatbot-api-pdb
+  namespace: chatbot-lab
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: chatbot-api
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chatbot-entry
+  namespace: chatbot-lab
+spec:
+  type: NodePort
+  selector:
+    app: chatbot-api
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080

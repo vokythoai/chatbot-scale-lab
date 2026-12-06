@@ -1,0 +1,230 @@
+# Stage 03: Decoupled WebSocket/SSE Gateway + Redis Streams + KEDA Async RAG Workers
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-vllm
+  namespace: chatbot-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mock-vllm
+  template:
+    metadata:
+      labels:
+        app: mock-vllm
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: mock-vllm
+          image: keda-lab/mock-vllm:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: MAX_CONCURRENT_BATCH
+              value: "6"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "400m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-vllm
+  namespace: chatbot-lab
+spec:
+  selector:
+    app: mock-vllm
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+# Persistent Streaming Gateway: NEVER scales to zero so active SSE/WebSocket sessions stay intact
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ws-gateway
+  namespace: chatbot-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ws-gateway
+  template:
+    metadata:
+      labels:
+        app: ws-gateway
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        karpenter.sh/do-not-disrupt: "true"
+    spec:
+      terminationGracePeriodSeconds: 50
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: ws-gateway
+          image: keda-lab/ws-gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: REDIS_ADDR
+              value: "redis:6379"
+            - name: REDIS_STREAM
+              value: "chat:jobs"
+            - name: REDIS_GROUP
+              value: "rag-workers"
+            - name: ENABLE_GUARDRAILS
+              value: "false"
+          resources:
+            requests:
+              cpu: "150m"
+              memory: "128Mi"
+            limits:
+              cpu: "400m"
+              memory: "256Mi"
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ws-gateway-pdb
+  namespace: chatbot-lab
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: ws-gateway
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chatbot-entry
+  namespace: chatbot-lab
+spec:
+  type: NodePort
+  selector:
+    app: ws-gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080
+---
+# Async RAG / Agent Workers: Scale 0 -> 12 strictly based on Redis Streams consumer lag
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-worker
+  namespace: chatbot-lab
+spec:
+  selector:
+    matchLabels:
+      app: rag-worker
+  template:
+    metadata:
+      labels:
+        app: rag-worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9091"
+    spec:
+      terminationGracePeriodSeconds: 90
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: rag-worker
+          image: keda-lab/rag-worker:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9091
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 9091
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 9091
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: REDIS_ADDR
+              value: "redis:6379"
+            - name: REDIS_STREAM
+              value: "chat:jobs"
+            - name: REDIS_GROUP
+              value: "rag-workers"
+            - name: LLM_ENDPOINT
+              value: "http://mock-vllm:8000/v1/chat/completions"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "400m"
+              memory: "256Mi"
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: rag-worker-redis-scaler
+  namespace: chatbot-lab
+spec:
+  scaleTargetRef:
+    name: rag-worker
+  pollingInterval: 5
+  cooldownPeriod: 90
+  minReplicaCount: 0
+  maxReplicaCount: 12
+  triggers:
+    - type: redis-streams
+      metadata:
+        address: redis.chatbot-lab.svc.cluster.local:6379
+        stream: chat:jobs
+        consumerGroup: rag-workers
+        lagCount: "4"
+        activationLagCount: "0" # Activates 0 -> 1 as soon as lag > 0 (even a single user!)

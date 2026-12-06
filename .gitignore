@@ -1,0 +1,19 @@
+# OS & Editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Go
+/bin/
+*.exe
+*.test
+*.out
+
+# Node / Visualizer
+visualizer-3d/node_modules/
+visualizer-3d/dist/
+*.tsbuildinfo
+
+# Env
+.env

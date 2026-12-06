@@ -1,0 +1,118 @@
+# 3-Tier Memory Backing Stores for Local Dev:
+#   - Floci (floci/floci:latest): Lightweight (~13MiB) local AWS emulator for DynamoDB (Personas) & S3 (Cold Archive)
+#   - PostgreSQL + pgvector: Per-user ACID Long-Term Episodic Memory with cosine vector search
+apiVersion: v1
+kind: Secret
+metadata:
+  name: chatbot-memory-secret
+  namespace: chatbot-lab
+type: Opaque
+stringData:
+  POSTGRES_USER: "chatbot"
+  POSTGRES_PASSWORD: "chatbot-dev-password"
+  POSTGRES_DB: "chatbot_memory"
+  POSTGRES_DSN: "postgres://chatbot:chatbot-dev-password@postgres.chatbot-lab.svc.cluster.local:5432/chatbot_memory?sslmode=disable"
+  MEMORY_AUTH_SECRET: "chatbot-dev-hmac-secret"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: floci
+  namespace: chatbot-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: floci
+  template:
+    metadata:
+      labels:
+        app: floci
+    spec:
+      enableServiceLinks: false # Prevent K8s from injecting legacy FLOCI_PORT=tcp://... which collides with Quarkus floci.port!
+      containers:
+        - name: floci
+          image: floci/floci@sha256:8e4febf54c41f18b68d7970e81143fea68ed5f50c54688fae0f23a122587a7b5
+          ports:
+            - containerPort: 4566
+          env:
+            - name: FLOCI_HOSTNAME
+              value: "floci"
+            - name: FLOCI_PORT
+              value: "4566"
+            - name: QUARKUS_HTTP_PORT
+              value: "4566"
+          readinessProbe:
+            tcpSocket:
+              port: 4566
+            initialDelaySeconds: 1
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "32Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: floci
+  namespace: chatbot-lab
+spec:
+  type: NodePort
+  selector:
+    app: floci
+  ports:
+    - port: 4566
+      targetPort: 4566
+      nodePort: 30566
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: chatbot-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg17
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: chatbot-memory-secret
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "chatbot", "-d", "chatbot_memory"]
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "400m"
+              memory: "384Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: chatbot-lab
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
