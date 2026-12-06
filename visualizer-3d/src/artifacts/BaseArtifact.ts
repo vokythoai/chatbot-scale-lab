@@ -10,11 +10,11 @@ import {
 import type { ChatbotSimSnapshot, ComponentId } from '../engine/types';
 import {
   createStudioHudPanel,
-  drawLiquidIconDisc,
   drawMacroNameplate,
+  renderOfficialLogoOnPanel,
   roundRect,
-  type ArchIconType,
   type HudPanelHandle,
+  type OfficialIconId,
 } from '../studio/HudTextureFactory';
 import { createLiquidGlassMaterial, createLiquidPillMesh } from '../studio/LiquidGlass';
 import type { StudioMaterialFactory } from '../studio/palette';
@@ -42,6 +42,8 @@ export abstract class BaseArtifact {
   protected readonly shellMaterials: PBRMaterial[] = [];
   protected readonly diegeticTags: DiegeticTag[] = [];
   protected readonly macroBadge: HudPanelHandle;
+  private iconPanel: HudPanelHandle | null = null;
+  private lastIconKey = '';
   private lastBadgeKey = '';
   private hudTimer = 0;
 
@@ -86,7 +88,7 @@ export abstract class BaseArtifact {
     width: number,
     depth: number,
     accentHex: string,
-    icon?: { type: ArchIconType; offsetX: number; offsetZ?: number; diameter?: number },
+    icon?: { id: OfficialIconId; offsetX: number; offsetZ?: number; diameter?: number },
   ): Mesh {
     const pillGlass = createLiquidPillMesh(this.scene, `${this.id}_liquidGlassPill`, width, depth, 0.36);
     pillGlass.parent = this.root;
@@ -100,7 +102,6 @@ export abstract class BaseArtifact {
       const diam = icon.diameter ?? Math.min(2.35, depth * 0.7);
       const oz = icon.offsetZ ?? 0;
 
-      // Nested circular liquid-glass lens orb sitting inside the outer pill (reference toggle-orb look!)
       const orbGlass = createLiquidPillMesh(this.scene, `${this.id}_liquidOrb`, diam, diam, 0.28);
       orbGlass.parent = this.root;
       orbGlass.position.set(icon.offsetX, 0.16, oz);
@@ -110,17 +111,16 @@ export abstract class BaseArtifact {
       });
       this.registerPickable(orbGlass);
 
-      // Glowing crisp vector icon floating on top of the circular liquid-glass orb
-      const iconPanel = createStudioHudPanel(this.scene, `${this.id}_iconFace`, this.root, {
+      this.iconPanel = createStudioHudPanel(this.scene, `${this.id}_iconFace`, this.root, {
         worldWidth: diam * 0.88,
         worldHeight: diam * 0.88,
         texWidth: 256,
         texHeight: 256,
         position: new Vector3(icon.offsetX, 0.49, oz),
-        rotation: new Vector3(Math.PI / 2, 0, 0),
+        rotation: new Vector3(Math.PI / 2, Math.PI * 0.84, 0),
         billboard: false,
       });
-      iconPanel.draw((ctx, w, h) => drawLiquidIconDisc(ctx, w, h, icon.type, accentHex));
+      this.setNodeIcon(icon.id, accentHex);
     }
 
     return pillGlass;
@@ -129,7 +129,7 @@ export abstract class BaseArtifact {
   /**
    * Builds a circular Liquid Glass dial lens (for the Autoscaler Brain).
    */
-  protected buildLiquidDialNode(diameter: number, accentHex: string, icon?: ArchIconType): Mesh {
+  protected buildLiquidDialNode(diameter: number, accentHex: string, icon?: OfficialIconId): Mesh {
     const dialGlass = createLiquidPillMesh(this.scene, `${this.id}_liquidDial`, diameter, diameter, 0.36);
     dialGlass.parent = this.root;
     dialGlass.material = createLiquidGlassMaterial(this.scene, `${this.id}_dial`, accentHex, {
@@ -148,19 +148,27 @@ export abstract class BaseArtifact {
       });
       this.registerPickable(orbGlass);
 
-      const iconPanel = createStudioHudPanel(this.scene, `${this.id}_dialIcon`, this.root, {
+      this.iconPanel = createStudioHudPanel(this.scene, `${this.id}_dialIcon`, this.root, {
         worldWidth: 1.55,
         worldHeight: 1.55,
         texWidth: 256,
         texHeight: 256,
         position: new Vector3(-0.95, 0.49, 0),
-        rotation: new Vector3(Math.PI / 2, 0, 0),
+        rotation: new Vector3(Math.PI / 2, Math.PI * 0.84, 0),
         billboard: false,
       });
-      iconPanel.draw((ctx, w, h) => drawLiquidIconDisc(ctx, w, h, icon, accentHex));
+      this.setNodeIcon(icon, accentHex);
     }
 
     return dialGlass;
+  }
+
+  protected setNodeIcon(iconId: OfficialIconId, accentHex: string): void {
+    if (!this.iconPanel) return;
+    const key = `${iconId}|${accentHex}`;
+    if (this.lastIconKey === key) return;
+    this.lastIconKey = key;
+    renderOfficialLogoOnPanel(this.iconPanel, iconId, accentHex);
   }
 
   protected registerPickable(mesh: AbstractMesh): void {

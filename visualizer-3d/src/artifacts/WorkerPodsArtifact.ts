@@ -21,9 +21,9 @@ export class WorkerPodsArtifact extends BaseArtifact {
       badgeHeight: 2.75,
     });
 
-    // Wide low-profile liquid-glass orchestration dock with K8s hex emblem on the left
+    // Wide low-profile liquid-glass orchestration dock with official Kubernetes Pod logo
     this.buildLiquidPillNode(9.4, 4.0, STUDIO_COLORS.workerPods, {
-      type: 'pods',
+      id: 'k8s-pod',
       offsetX: -3.25,
       diameter: 2.25,
     });

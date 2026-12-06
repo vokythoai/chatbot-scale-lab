@@ -20,6 +20,96 @@ export interface HudPanelHandle {
 
 export type ArchIconType = 'users' | 'gateway' | 'autoscaler' | 'pods' | 'llm';
 
+export type OfficialIconId =
+  | 'users'
+  | 'shield-check'
+  | 'envoy'
+  | 'redis'
+  | 'kubernetes'
+  | 'keda'
+  | 'prometheus'
+  | 'k8s-pod'
+  | 'vllm';
+
+const ICON_FILES: Record<OfficialIconId, string> = {
+  users: './icons/users.svg',
+  'shield-check': './icons/shield-check.svg',
+  envoy: './icons/envoy.svg',
+  redis: './icons/redis.svg',
+  kubernetes: './icons/kubernetes.svg',
+  keda: './icons/keda.svg',
+  prometheus: './icons/prometheus.svg',
+  'k8s-pod': './icons/k8s-pod.svg',
+  vllm: './icons/vllm.png',
+};
+
+const iconImageCache = new Map<OfficialIconId, Promise<HTMLImageElement>>();
+
+function loadOfficialIcon(id: OfficialIconId): Promise<HTMLImageElement> {
+  const existing = iconImageCache.get(id);
+  if (existing) return existing;
+  const p = new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = (e) => reject(e);
+    img.src = ICON_FILES[id];
+  });
+  iconImageCache.set(id, p);
+  return p;
+}
+
+/**
+ * Renders a real official SVG/PNG software logo inside the circular Liquid Glass orb
+ * with a subtle specular meniscus ring and soft ambient glow (no fake hand-drawn shapes).
+ */
+export function renderOfficialLogoOnPanel(
+  panel: HudPanelHandle,
+  iconId: OfficialIconId,
+  accentHex: string,
+): void {
+  const paintRing = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const cx = w / 2;
+    const cy = h / 2;
+    const r = Math.min(w, h) * 0.44;
+    const ringGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    ringGrad.addColorStop(0, 'rgba(255, 220, 185, 0.85)');
+    ringGrad.addColorStop(0.5, 'rgba(241, 245, 249, 0.78)');
+    ringGrad.addColorStop(1, 'rgba(147, 197, 253, 0.80)');
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = ringGrad;
+    ctx.stroke();
+  };
+
+  // Paint crisp ring immediately while image loads
+  panel.draw((ctx, w, h) => paintRing(ctx, w, h));
+
+  loadOfficialIcon(iconId)
+    .then((img) => {
+      panel.draw((ctx, w, h) => {
+        paintRing(ctx, w, h);
+        const pad = w * 0.21;
+        const maxSide = w - pad * 2;
+        const aspect = img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
+        let dw = maxSide;
+        let dh = maxSide;
+        if (aspect > 1) dh = maxSide / aspect;
+        else if (aspect < 1) dw = maxSide * aspect;
+
+        ctx.save();
+        ctx.shadowColor = accentHex;
+        ctx.shadowBlur = 14;
+        ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        ctx.restore();
+      });
+    })
+    .catch(() => {
+      // Ring remains cleanly drawn if offline/missing
+    });
+}
+
 export function createStudioHudPanel(
   scene: Scene,
   name: string,

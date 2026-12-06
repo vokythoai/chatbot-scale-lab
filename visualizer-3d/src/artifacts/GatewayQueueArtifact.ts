@@ -20,9 +20,8 @@ export class GatewayQueueArtifact extends BaseArtifact {
       badgeHeight: 2.8,
     });
 
-    // Sleek pill-shaped liquid-glass Gateway + Stream Queue module
     this.buildLiquidPillNode(5.6, 3.6, STUDIO_COLORS.gatewayQueue, {
-      type: 'gateway',
+      id: 'envoy',
       offsetX: -1.45,
       diameter: 2.2,
     });
@@ -112,6 +111,13 @@ export class GatewayQueueArtifact extends BaseArtifact {
   }
 
   protected onUpdate(dt: number, snap: ChatbotSimSnapshot): void {
+    if (snap.stage === 1) {
+      this.setNodeIcon('envoy', STUDIO_COLORS.slateMuted);
+    } else if (snap.stage === 2) {
+      this.setNodeIcon('keda', STUDIO_COLORS.autoscaler);
+    } else {
+      this.setNodeIcon('redis', '#ff4438');
+    }
     const showWs = snap.stage >= 3;
     for (const d of this.wsNodes) {
       const targetScale = showWs ? 1.0 : 0.35;

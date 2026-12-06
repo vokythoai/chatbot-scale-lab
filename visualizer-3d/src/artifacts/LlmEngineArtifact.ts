@@ -22,9 +22,9 @@ export class LlmEngineArtifact extends BaseArtifact {
       badgeHeight: 2.85,
     });
 
-    // Sleek low-profile Liquid-Glass GPU Silicon / Tensor Engine capsule (NO tall building box!)
+    // Sleek low-profile Liquid-Glass vLLM Engine capsule with official vLLM logo
     this.buildLiquidPillNode(6.0, 4.0, STUDIO_COLORS.llmEngine, {
-      type: 'llm',
+      id: 'vllm',
       offsetX: -1.65,
       diameter: 2.3,
     });

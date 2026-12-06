@@ -24,7 +24,7 @@ export class AutoscalerBrainArtifact extends BaseArtifact {
     });
 
     // Circular Liquid Glass precision control dial
-    this.buildLiquidDialNode(4.4, STUDIO_COLORS.autoscaler, 'autoscaler');
+    this.buildLiquidDialNode(4.4, STUDIO_COLORS.autoscaler, 'kubernetes');
 
     // Rotating luminous KEDA sweep needle around the icon orb
     this.radarArm = new TransformNode('kedaRadarArm', scene);
@@ -114,6 +114,13 @@ export class AutoscalerBrainArtifact extends BaseArtifact {
   }
 
   protected onUpdate(dt: number, snap: ChatbotSimSnapshot): void {
+    if (snap.stage === 1) {
+      this.setNodeIcon('kubernetes', '#326ce5');
+    } else if (snap.stage >= 4) {
+      this.setNodeIcon('prometheus', '#e6522c');
+    } else {
+      this.setNodeIcon('keda', STUDIO_COLORS.autoscaler);
+    }
     if (snap.stage >= 2) {
       this.radarArm.rotation.y += dt * 2.4;
     }

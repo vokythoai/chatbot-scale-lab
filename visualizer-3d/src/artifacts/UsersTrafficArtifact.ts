@@ -21,9 +21,8 @@ export class UsersTrafficArtifact extends BaseArtifact {
       badgeHeight: 2.75,
     });
 
-    // Sleek pill-shaped liquid-glass node with glowing Dispatch/Send orb on the left (reference style!)
     this.buildLiquidPillNode(5.2, 3.4, STUDIO_COLORS.usersEdge, {
-      type: 'users',
+      id: 'users',
       offsetX: -1.1,
       diameter: 2.35,
     });
@@ -110,6 +109,10 @@ export class UsersTrafficArtifact extends BaseArtifact {
   }
 
   protected onUpdate(dt: number, snap: ChatbotSimSnapshot): void {
+    this.setNodeIcon(
+      snap.guardrailsActive ? 'shield-check' : 'users',
+      snap.guardrailsActive ? STUDIO_COLORS.guardrails : STUDIO_COLORS.usersEdge,
+    );
     const intensity = Math.min(1, snap.concurrentUsers / 220);
     for (let i = 0; i < this.signalBars.length; i++) {
       const wave = 0.28 + intensity * (0.78 + 0.22 * Math.sin(snap.simTime * 3.6 + i * 0.95));
