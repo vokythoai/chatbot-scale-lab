@@ -71,7 +71,7 @@ export class StudioOverlay {
       <div class="hud-top-bar">
         <div class="brand-cluster">
           <span class="brand-dot"></span>
-          <span class="brand-title">KEDA Chatbot Scale Lab</span>
+          <span class="brand-title">Chatbot Scale Lab</span>
           <span class="zoom-badge" id="zoomBadge">MACRO</span>
         </div>
 
@@ -263,14 +263,12 @@ export class StudioOverlay {
     });
 
     const ecoBtn = this.root.querySelector<HTMLButtonElement>('#btnEco')!;
-    ecoBtn.style.background = '#0f766e';
-    ecoBtn.style.color = '#ffffff';
+    ecoBtn.classList.add('eco-active');
     ecoBtn.addEventListener('click', () => {
       const next = !this.cluster.isEcoMode();
       this.cluster.setEcoMode(next);
       ecoBtn.textContent = next ? 'Eco 30fps' : '60fps HiDPI';
-      ecoBtn.style.background = next ? '#0f766e' : '';
-      ecoBtn.style.color = next ? '#ffffff' : '';
+      ecoBtn.classList.toggle('eco-active', next);
       this.showToast(next ? 'Eco Mode (30fps) — low fan/GPU usage' : 'High-Res 60fps Mode');
     });
 
@@ -288,7 +286,7 @@ export class StudioOverlay {
 
     this.root.querySelector('#btnExport')!.addEventListener('click', () => {
       const stage = this.sim.getStage();
-      this.cluster.exportStudioPng(`keda-chatbot-stage-0${stage}.png`);
+      this.cluster.exportStudioPng(`chatbot-scale-stage-0${stage}.png`);
       this.showToast(`Exported 2x PNG for Stage 0${stage}`);
     });
 

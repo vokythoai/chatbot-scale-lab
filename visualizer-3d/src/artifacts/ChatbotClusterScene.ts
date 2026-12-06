@@ -37,7 +37,7 @@ export class ChatbotClusterScene {
     private readonly callbacks: SceneCallbacks = {},
   ) {
     this.engine = new Engine(canvas, true, {
-      preserveDrawingBuffer: false,
+      preserveDrawingBuffer: true,
       stencil: true,
       antialias: true,
     });
@@ -76,9 +76,9 @@ export class ChatbotClusterScene {
       colorHex: STUDIO_COLORS.usersEdge,
       radius: 0.12,
       points: [
-        new Vector3(-8.8, 0.72, -2.2),
-        new Vector3(-7.4, 0.72, -3.5),
-        new Vector3(-6.1, 0.72, -4.4),
+        new Vector3(-8.5, 0.34, -2.2),
+        new Vector3(-7.3, 0.34, -3.5),
+        new Vector3(-6.2, 0.34, -4.4),
       ],
     });
 
@@ -89,9 +89,9 @@ export class ChatbotClusterScene {
       colorHex: STUDIO_COLORS.gatewayQueue,
       radius: 0.12,
       points: [
-        new Vector3(-3.3, 0.68, -2.3),
-        new Vector3(-3.1, 0.68, 0.2),
-        new Vector3(-2.6, 0.68, 2.0),
+        new Vector3(-3.3, 0.34, -2.6),
+        new Vector3(-3.1, 0.34, 0.1),
+        new Vector3(-2.6, 0.34, 2.2),
       ],
     });
 
@@ -102,9 +102,9 @@ export class ChatbotClusterScene {
       colorHex: STUDIO_COLORS.autoscaler,
       radius: 0.1,
       points: [
-        new Vector3(2.0, 0.78, -4.7),
-        new Vector3(0.5, 0.78, -4.8),
-        new Vector3(-1.0, 0.78, -4.6),
+        new Vector3(2.3, 0.36, -4.7),
+        new Vector3(0.6, 0.36, -4.8),
+        new Vector3(-0.8, 0.36, -4.6),
       ],
     });
 
@@ -115,9 +115,9 @@ export class ChatbotClusterScene {
       colorHex: STUDIO_COLORS.autoscaler,
       radius: 0.13,
       points: [
-        new Vector3(3.6, 0.74, -2.5),
-        new Vector3(2.2, 0.74, 0.1),
-        new Vector3(0.9, 0.74, 2.0),
+        new Vector3(3.6, 0.34, -2.6),
+        new Vector3(2.2, 0.34, 0.1),
+        new Vector3(0.9, 0.34, 2.2),
       ],
     });
 
@@ -128,9 +128,9 @@ export class ChatbotClusterScene {
       colorHex: STUDIO_COLORS.llmEngine,
       radius: 0.12,
       points: [
-        new Vector3(2.3, 0.68, 4.1),
-        new Vector3(3.9, 0.68, 3.9),
-        new Vector3(5.5, 0.68, 3.6),
+        new Vector3(2.7, 0.34, 4.1),
+        new Vector3(4.0, 0.34, 3.85),
+        new Vector3(5.2, 0.34, 3.6),
       ],
     });
 
@@ -141,9 +141,9 @@ export class ChatbotClusterScene {
       colorHex: STUDIO_COLORS.hpaCyan,
       radius: 0.1,
       points: [
-        new Vector3(7.9, 0.84, 1.0),
-        new Vector3(7.4, 0.84, -1.8),
-        new Vector3(6.2, 0.84, -3.2),
+        new Vector3(7.9, 0.38, 1.3),
+        new Vector3(7.4, 0.38, -1.7),
+        new Vector3(6.2, 0.38, -3.2),
       ],
     });
 
@@ -154,10 +154,10 @@ export class ChatbotClusterScene {
       colorHex: STUDIO_COLORS.workerPods,
       radius: 0.09,
       points: [
-        new Vector3(5.8, 0.45, 5.8),
-        new Vector3(-1.5, 0.45, 7.6),
-        new Vector3(-9.5, 0.45, 5.2),
-        new Vector3(-11.2, 0.45, 0.4),
+        new Vector3(5.8, 0.28, 5.6),
+        new Vector3(-1.5, 0.28, 7.6),
+        new Vector3(-9.5, 0.28, 5.2),
+        new Vector3(-11.2, 0.28, -0.2),
       ],
     });
   }

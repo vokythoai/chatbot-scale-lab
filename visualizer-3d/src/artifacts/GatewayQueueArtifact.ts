@@ -4,9 +4,8 @@ import { STUDIO_COLORS, type StudioMaterialFactory } from '../studio/palette';
 import { BaseArtifact, type DiegeticTag } from './BaseArtifact';
 
 export class GatewayQueueArtifact extends BaseArtifact {
-  private readonly wsPillars: Mesh[] = [];
-  private readonly queueBlocks: Mesh[] = [];
-  private readonly shellBox: Mesh;
+  private readonly wsNodes: Mesh[] = [];
+  private readonly queueTokens: Mesh[] = [];
   private readonly tagMode: DiegeticTag;
   private readonly tagDepth: DiegeticTag;
 
@@ -17,47 +16,64 @@ export class GatewayQueueArtifact extends BaseArtifact {
       title: 'Gateway & Queue',
       accentHex: STUDIO_COLORS.gatewayQueue,
       position: new Vector3(-3.6, 0, -4.6),
-      focusOffset: new Vector3(0, 1.5, 0),
-      badgeHeight: 4.6,
+      focusOffset: new Vector3(0, 0.7, 0),
+      badgeHeight: 2.8,
     });
 
-    this.buildPlinth(5.2, 4.4, STUDIO_COLORS.gatewayQueue);
+    // Sleek pill-shaped liquid-glass Gateway + Stream Queue module
+    this.buildLiquidPillNode(5.6, 3.6, STUDIO_COLORS.gatewayQueue, {
+      type: 'gateway',
+      offsetX: -1.45,
+      diameter: 2.2,
+    });
 
-    // 2 Persistent WebSocket/SSE Gateway pillars (highlighted in Stage 3-5)
+    // 2 flat luminous WS/SSE Gateway indicator rings stacked subtly near the gateway orb
     for (let i = 0; i < 2; i++) {
-      const p = MeshBuilder.CreateBox(`wsPillar_${i}`, { width: 0.85, height: 2.2, depth: 1.1 }, scene);
-      p.parent = this.root;
-      p.position.set(-1.55, 1.46, -0.75 + i * 1.5);
-      p.material = mats.accent(`wsPillarMat_${i}`, STUDIO_COLORS.gatewayQueue, 0.1);
-      this.registerShadow(p);
-      this.registerPickable(p);
-      this.wsPillars.push(p);
+      const disc = MeshBuilder.CreateCylinder(
+        `wsNode_${i}`,
+        { diameter: 0.62, height: 0.16, tessellation: 24 },
+        scene,
+      );
+      disc.parent = this.root;
+      disc.position.set(0.15, 0.42, -0.68 + i * 1.36);
+      disc.material = mats.accent(`wsNodeMat_${i}`, STUDIO_COLORS.gatewayQueue, 0.55);
+      this.registerPickable(disc);
+      this.wsNodes.push(disc);
     }
 
-    // Cutaway queue chamber housing 16 stacked 3D message blocks
-    const shellMat = mats.cutawayShell('queueShell', STUDIO_COLORS.usersEdge, 0.86);
+    // Translucent horizontal glass stream channel (replaces tall warehouse box!)
+    const shellMat = mats.cutawayShell('queueTubeShell', STUDIO_COLORS.usersEdge, 0.34);
     this.registerShell(shellMat);
+    const channel = MeshBuilder.CreateCapsule(
+      'queueChannelGlass',
+      { radius: 0.42, height: 2.25, tessellation: 20 },
+      scene,
+    );
+    channel.parent = this.root;
+    channel.rotation.x = Math.PI / 2;
+    channel.position.set(1.45, 0.58, 0);
+    channel.material = shellMat;
+    this.registerPickable(channel);
 
-    this.shellBox = MeshBuilder.CreateBox('queueChamber', { width: 2.5, height: 2.4, depth: 3.1 }, scene);
-    this.shellBox.parent = this.root;
-    this.shellBox.position.set(0.85, 1.56, 0);
-    this.shellBox.material = shellMat;
-    this.registerPickable(this.shellBox);
-
-    for (let i = 0; i < 16; i++) {
+    // 10 glowing horizontal stream message capsules inside the glass channel
+    for (let i = 0; i < 10; i++) {
       const col = i % 2;
-      const row = Math.floor(i / 2) % 4;
-      const layer = Math.floor(i / 8);
-      const blk = MeshBuilder.CreateBox(`qBlock_${i}`, { width: 0.72, height: 0.34, depth: 0.56 }, scene);
-      blk.parent = this.root;
-      blk.position.set(0.4 + col * 0.9, 0.62 + layer * 0.44, -1.05 + row * 0.7);
-      blk.material = mats.accent(`qBlockMat_${i}`, STUDIO_COLORS.usersEdge, 0.12);
-      blk.isPickable = false;
-      this.queueBlocks.push(blk);
+      const row = Math.floor(i / 2);
+      const token = MeshBuilder.CreateCapsule(
+        `qToken_${i}`,
+        { radius: 0.11, height: 0.42, tessellation: 12 },
+        scene,
+      );
+      token.parent = this.root;
+      token.rotation.z = Math.PI / 2;
+      token.position.set(1.22 + col * 0.48, 0.56, -0.84 + row * 0.42);
+      token.material = mats.accent(`qTokenMat_${i}`, STUDIO_COLORS.usersEdge, 0.58);
+      token.isPickable = false;
+      this.queueTokens.push(token);
     }
 
-    this.tagMode = this.createTag('gwMode', new Vector3(-1.5, 3.05, 0), 2.3);
-    this.tagDepth = this.createTag('qDepth', new Vector3(0.95, 3.25, 0), 2.4);
+    this.tagMode = this.createTag('gwMode', new Vector3(-1.3, 1.55, 0), 2.3);
+    this.tagDepth = this.createTag('qDepth', new Vector3(1.35, 1.65, 0), 2.4);
   }
 
   protected getMacroInfo(snap: ChatbotSimSnapshot) {
@@ -65,7 +81,7 @@ export class GatewayQueueArtifact extends BaseArtifact {
       return {
         title: 'Direct HTTP Ingress',
         status: snap.timeoutRatePerc > 10 ? `OVERFLOW! ${snap.timeoutRatePerc.toFixed(0)}% timeout` : 'No Queue / Direct Pass',
-        accent: snap.timeoutRatePerc > 10 ? STUDIO_COLORS.danger : STUDIO_COLORS.slateDark,
+        accent: snap.timeoutRatePerc > 10 ? STUDIO_COLORS.danger : STUDIO_COLORS.slateMuted,
       };
     }
     if (snap.stage === 2) {
@@ -97,16 +113,15 @@ export class GatewayQueueArtifact extends BaseArtifact {
 
   protected onUpdate(dt: number, snap: ChatbotSimSnapshot): void {
     const showWs = snap.stage >= 3;
-    for (const p of this.wsPillars) {
-      const targetScaleY = showWs ? 1.0 : 0.32;
-      p.scaling.y += (targetScaleY - p.scaling.y) * Math.min(1, dt * 6);
-      p.position.y = 0.36 + 1.1 * p.scaling.y;
+    for (const d of this.wsNodes) {
+      const targetScale = showWs ? 1.0 : 0.35;
+      d.scaling.x += (targetScale - d.scaling.x) * Math.min(1, dt * 7);
+      d.scaling.z = d.scaling.x;
     }
 
-    const activeCount = Math.min(this.queueBlocks.length, Math.ceil((snap.queueDepth / 100) * this.queueBlocks.length));
-    for (let i = 0; i < this.queueBlocks.length; i++) {
-      const visible = i < activeCount;
-      this.queueBlocks[i].setEnabled(visible);
+    const activeCount = Math.min(this.queueTokens.length, Math.ceil((snap.queueDepth / 100) * this.queueTokens.length));
+    for (let i = 0; i < this.queueTokens.length; i++) {
+      this.queueTokens[i].setEnabled(i < activeCount);
     }
   }
 }

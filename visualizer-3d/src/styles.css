@@ -1,13 +1,15 @@
 :root {
-  --bg: #dde5ef;
-  --panel: rgba(248, 250, 252, 0.86);
-  --panel-border: rgba(148, 163, 184, 0.42);
-  --ink: #0f172a;
-  --muted: #475569;
-  --accent: #d95b16;
-  --ok: #059669;
-  --warn: #d97706;
-  --danger: #dc2626;
+  --bg: #050608;
+  --panel: rgba(14, 18, 28, 0.72);
+  --panel-border: rgba(255, 255, 255, 0.14);
+  --panel-highlight: rgba(255, 210, 170, 0.18);
+  --ink: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #fb923c;
+  --ice: #60a5fa;
+  --ok: #34d399;
+  --warn: #f59e0b;
+  --danger: #f87171;
 }
 
 * {
@@ -49,21 +51,24 @@ body {
 
 .hud-top-bar {
   position: absolute;
-  top: 14px;
-  left: 16px;
-  right: 16px;
+  top: 12px;
+  left: 14px;
+  right: 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  background: var(--panel);
+  gap: 8px;
+  padding: 6px 12px;
+  background: linear-gradient(135deg, rgba(24, 30, 44, 0.76), rgba(10, 13, 20, 0.82));
   border: 1px solid var(--panel-border);
-  border-radius: 14px;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  border-radius: 999px;
+  backdrop-filter: blur(22px) saturate(160%);
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(96, 165, 250, 0.12);
   pointer-events: auto;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .brand-cluster {
@@ -76,22 +81,25 @@ body {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--accent);
+  background: linear-gradient(135deg, #ff9e64, #60a5fa);
+  box-shadow: 0 0 10px rgba(251, 146, 60, 0.65);
 }
 
 .brand-title {
   font-weight: 700;
   font-size: 13.5px;
   letter-spacing: -0.01em;
+  color: var(--ink);
 }
 
 .zoom-badge {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   color: var(--muted);
 }
 
@@ -102,26 +110,29 @@ body {
 }
 
 .stage-pill {
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 600;
-  padding: 5px 10px;
-  border-radius: 9px;
+  padding: 4px 9px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  white-space: nowrap;
+  transition: all 0.16s ease;
 }
 
 .stage-pill:hover {
-  border-color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.35);
   color: var(--ink);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .stage-pill.active {
-  background: var(--ink);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(96, 165, 250, 0.22));
   color: #ffffff;
-  border-color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .mode-actions {
@@ -133,8 +144,9 @@ body {
 .dual-mode-group {
   display: inline-flex;
   align-items: center;
-  background: rgba(15, 23, 42, 0.06);
-  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
   padding: 2px;
   gap: 2px;
 }
@@ -144,30 +156,31 @@ body {
   background: transparent;
   color: var(--muted);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
-  padding: 4px 8px;
-  border-radius: 7px;
+  padding: 4px 9px;
+  border-radius: 999px;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 
 .mode-btn.active {
-  background: #ffffff;
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .live-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #94a3b8;
-  margin: 0 5px 0 3px;
+  background: #475569;
+  margin: 0 6px 0 3px;
 }
 
 .live-dot.connected {
   background: var(--ok);
-  box-shadow: 0 0 8px var(--ok);
+  box-shadow: 0 0 10px var(--ok);
 }
 
 .live-dot.connecting {
@@ -175,31 +188,42 @@ body {
 }
 
 .tool-btn {
-  border: 1px solid rgba(148, 163, 184, 0.5);
-  background: rgba(255, 255, 255, 0.75);
-  color: var(--ink);
-  font-size: 11.5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 10.5px;
   font-weight: 600;
-  padding: 5px 9px;
-  border-radius: 8px;
+  padding: 4px 8px;
+  border-radius: 999px;
   cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
 }
 
 .tool-btn:hover {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.tool-btn.eco-active {
+  background: rgba(45, 212, 191, 0.2);
+  border-color: rgba(45, 212, 191, 0.55);
+  color: #99f6e4;
 }
 
 .hud-left-card {
   position: absolute;
-  top: 76px;
-  left: 16px;
-  width: 315px;
-  padding: 14px;
-  background: var(--panel);
+  top: 64px;
+  left: 14px;
+  width: 274px;
+  padding: 13px;
+  background: linear-gradient(155deg, rgba(22, 28, 42, 0.74), rgba(9, 12, 19, 0.82));
   border: 1px solid var(--panel-border);
-  border-radius: 14px;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+  border-radius: 22px;
+  backdrop-filter: blur(22px) saturate(160%);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
   pointer-events: auto;
   display: flex;
   flex-direction: column;
@@ -210,7 +234,7 @@ body {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   color: var(--muted);
 }
 
@@ -218,13 +242,14 @@ body {
   font-size: 15px;
   font-weight: 700;
   line-height: 1.25;
+  color: #ffffff;
 }
 
 .story-block p {
   font-size: 12px;
-  line-height: 1.45;
-  color: #334155;
-  margin-top: 3px;
+  line-height: 1.48;
+  color: #cbd5e1;
+  margin-top: 4px;
 }
 
 .story-label {
@@ -232,27 +257,30 @@ body {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
 }
 
 .story-label.bad {
-  background: rgba(220, 38, 38, 0.12);
-  color: var(--danger);
+  background: rgba(248, 113, 113, 0.16);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
 }
 
 .story-label.good {
-  background: rgba(5, 150, 105, 0.12);
-  color: var(--ok);
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: #6ee7b7;
 }
 
 .manifest-pill {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10.5px;
-  background: rgba(15, 23, 42, 0.06);
-  padding: 5px 8px;
-  border-radius: 7px;
-  color: var(--muted);
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 6px 9px;
+  border-radius: 10px;
+  color: #94a3b8;
   word-break: break-all;
 }
 
@@ -260,8 +288,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 4px;
-  border-top: 1px solid rgba(148, 163, 184, 0.3);
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .controls-row {
@@ -271,20 +299,26 @@ body {
 
 .action-btn {
   flex: 1;
-  border: 1px solid rgba(148, 163, 184, 0.55);
-  background: #ffffff;
-  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 8px;
-  border-radius: 8px;
+  padding: 7px 10px;
+  border-radius: 999px;
   cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.action-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .action-btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: linear-gradient(135deg, rgba(251, 146, 60, 0.9), rgba(234, 88, 12, 0.85));
+  border-color: rgba(255, 215, 175, 0.45);
   color: #ffffff;
+  box-shadow: 0 4px 16px rgba(251, 146, 60, 0.28);
 }
 
 .slider-row {
@@ -297,27 +331,28 @@ body {
 
 .slider-row input {
   flex: 1;
+  accent-color: var(--ice);
 }
 
 .tiny-pill {
-  border: 1px solid rgba(148, 163, 184, 0.5);
-  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--muted);
   font-size: 10.5px;
   font-weight: 600;
-  padding: 3px 7px;
-  border-radius: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
   cursor: pointer;
 }
 
 .tiny-pill.active {
-  background: #0f766e;
-  border-color: #0f766e;
-  color: #ffffff;
+  background: rgba(45, 212, 191, 0.22);
+  border-color: rgba(45, 212, 191, 0.55);
+  color: #99f6e4;
 }
 
 .log-panel {
-  border-top: 1px solid rgba(148, 163, 184, 0.3);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
   padding-top: 8px;
 }
 
@@ -336,42 +371,42 @@ body {
   gap: 6px;
   font-size: 11px;
   line-height: 1.35;
-  color: #334155;
+  color: #cbd5e1;
 }
 
 .log-tag {
   font-family: 'JetBrains Mono', monospace;
   font-size: 9.5px;
   font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: rgba(15, 23, 42, 0.08);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
   color: var(--ink);
   flex-shrink: 0;
 }
 
 .tag-keda {
-  background: rgba(217, 91, 22, 0.16);
-  color: #b45309;
+  background: rgba(251, 146, 60, 0.2);
+  color: #fdba74;
 }
 .tag-hpa {
-  background: rgba(220, 38, 38, 0.15);
-  color: var(--danger);
+  background: rgba(248, 113, 113, 0.2);
+  color: #fca5a5;
 }
 .tag-node {
-  background: rgba(124, 58, 237, 0.15);
-  color: #6d28d9;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
 }
 .tag-guard {
-  background: rgba(5, 150, 105, 0.15);
-  color: var(--ok);
+  background: rgba(52, 211, 153, 0.2);
+  color: #6ee7b7;
 }
 
 .hud-right-metrics {
   position: absolute;
-  top: 76px;
-  right: 16px;
-  width: 196px;
+  top: 64px;
+  right: 14px;
+  width: 184px;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -379,11 +414,14 @@ body {
 }
 
 .metric-tile {
-  background: var(--panel);
+  background: linear-gradient(145deg, rgba(22, 28, 42, 0.72), rgba(9, 12, 19, 0.8));
   border: 1px solid var(--panel-border);
-  border-radius: 12px;
-  padding: 8px 11px;
-  backdrop-filter: blur(12px);
+  border-radius: 16px;
+  padding: 8px 12px;
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -420,13 +458,15 @@ body {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 6px 10px;
-  background: var(--panel);
+  background: linear-gradient(135deg, rgba(24, 30, 44, 0.78), rgba(10, 13, 20, 0.84));
   border: 1px solid var(--panel-border);
-  border-radius: 14px;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+  border-radius: 999px;
+  backdrop-filter: blur(22px) saturate(160%);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
   pointer-events: auto;
 }
 
@@ -436,25 +476,27 @@ body {
   color: var(--muted);
   font-size: 11.5px;
   font-weight: 600;
-  padding: 5px 10px;
-  border-radius: 8px;
+  padding: 5px 11px;
+  border-radius: 999px;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 
 .dock-btn:hover {
-  background: rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--ink);
 }
 
 .dock-btn.active {
-  background: var(--ink);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(96, 165, 250, 0.22));
+  border-color: rgba(255, 255, 255, 0.35);
   color: #ffffff;
 }
 
 .dock-sep {
   width: 1px;
   height: 18px;
-  background: rgba(148, 163, 184, 0.45);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .studio-toast {
@@ -462,12 +504,14 @@ body {
   bottom: 72px;
   left: 50%;
   transform: translateX(-50%) translateY(8px);
-  background: #0f172a;
+  background: rgba(18, 24, 38, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(18px);
   color: #f8fafc;
   font-size: 12px;
   font-weight: 500;
-  padding: 8px 14px;
-  border-radius: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
   opacity: 0;
   pointer-events: none;
   transition: all 0.2s ease;

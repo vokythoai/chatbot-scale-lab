@@ -7,7 +7,7 @@ export class AutoscalerBrainArtifact extends BaseArtifact {
   private readonly radarArm: TransformNode;
   private readonly cpuBar: Mesh;
   private readonly thresholdLine: Mesh;
-  private readonly cooldownSegments: Mesh[] = [];
+  private readonly cooldownPips: Mesh[] = [];
   private readonly cronRing: Mesh;
   private readonly tagStatus: DiegeticTag;
   private readonly tagFormula: DiegeticTag;
@@ -19,65 +19,79 @@ export class AutoscalerBrainArtifact extends BaseArtifact {
       title: 'Autoscaler Brain',
       accentHex: STUDIO_COLORS.autoscaler,
       position: new Vector3(4.6, 0, -4.8),
-      focusOffset: new Vector3(0, 1.5, 0),
-      badgeHeight: 4.7,
+      focusOffset: new Vector3(0, 0.7, 0),
+      badgeHeight: 2.85,
     });
 
-    this.buildPlinth(5.2, 4.4, STUDIO_COLORS.autoscaler);
+    // Circular liquid-glass precision control dial (replaces tall housing box!)
+    this.buildLiquidDialNode(4.4, STUDIO_COLORS.autoscaler, 'autoscaler');
 
-    // Cutaway architectural housing
-    const shellMat = mats.cutawayShell('scalerShell', STUDIO_COLORS.autoscaler, 0.84);
+    // Low translucent dome lens covering the dial
+    const shellMat = mats.cutawayShell('scalerDome', STUDIO_COLORS.autoscaler, 0.24);
     this.registerShell(shellMat);
-    const housing = MeshBuilder.CreateBox('scalerHousing', { width: 4.5, height: 2.3, depth: 3.6 }, scene);
-    housing.parent = this.root;
-    housing.position.set(0, 1.51, 0);
-    housing.material = shellMat;
-    this.registerPickable(housing);
+    const dome = MeshBuilder.CreateCylinder(
+      'scalerGlassLens',
+      { diameter: 4.1, height: 0.14, tessellation: 48 },
+      scene,
+    );
+    dome.parent = this.root;
+    dome.position.y = 0.42;
+    dome.material = shellMat;
+    this.registerPickable(dome);
 
-    // Rotating KEDA polling radar sweep
+    // Rotating luminous KEDA sweep needle around the icon orb
     this.radarArm = new TransformNode('kedaRadarArm', scene);
     this.radarArm.parent = this.root;
-    this.radarArm.position.set(-1.1, 0.72, 0);
+    this.radarArm.position.set(-0.95, 0.48, 0);
 
-    const dish = MeshBuilder.CreateCylinder('radarBase', { diameter: 1.6, height: 0.16, tessellation: 24 }, scene);
-    dish.parent = this.radarArm;
-    dish.material = mats.metal('radarMetal', STUDIO_COLORS.aluminum);
-
-    const needle = MeshBuilder.CreateBox('radarNeedle', { width: 0.78, height: 0.12, depth: 0.12 }, scene);
+    const needle = MeshBuilder.CreateCapsule(
+      'radarNeedle',
+      { radius: 0.055, height: 0.92, tessellation: 12 },
+      scene,
+    );
     needle.parent = this.radarArm;
-    needle.position.set(0.36, 0.14, 0);
-    needle.material = mats.accent('radarNeedleMat', STUDIO_COLORS.autoscaler, 0.25);
+    needle.rotation.z = Math.PI / 2;
+    needle.position.set(0.42, 0.05, 0);
+    needle.material = mats.accent('radarNeedleMat', STUDIO_COLORS.autoscaler, 0.72);
 
-    // CPU Meter (proves Stage 1 CPU HPA stays far below 50% threshold!)
-    this.cpuBar = MeshBuilder.CreateBox('cpuMeterBar', { width: 0.55, height: 1.8, depth: 0.55 }, scene);
+    // Sleek horizontal CPU Meter capsule on the right half of the dial
+    this.cpuBar = MeshBuilder.CreateCapsule(
+      'cpuMeterBar',
+      { radius: 0.11, height: 1.5, tessellation: 14 },
+      scene,
+    );
     this.cpuBar.parent = this.root;
-    this.cpuBar.position.set(1.25, 1.26, 0.7);
-    this.cpuBar.material = mats.accent('cpuBarMat', STUDIO_COLORS.hpaCyan, 0.12);
+    this.cpuBar.rotation.x = Math.PI / 2;
+    this.cpuBar.position.set(1.05, 0.48, 0.2);
+    this.cpuBar.material = mats.accent('cpuBarMat', STUDIO_COLORS.hpaCyan, 0.55);
 
-    this.thresholdLine = MeshBuilder.CreateBox('cpuThreshLine', { width: 0.95, height: 0.08, depth: 0.95 }, scene);
+    this.thresholdLine = MeshBuilder.CreateBox('cpuThreshLine', { width: 0.48, height: 0.08, depth: 0.08 }, scene);
     this.thresholdLine.parent = this.root;
-    this.thresholdLine.position.set(1.25, 1.36, 0.7); // 50% mark
-    this.thresholdLine.material = mats.accent('cpuThreshMat', STUDIO_COLORS.danger, 0.22);
+    this.thresholdLine.position.set(1.05, 0.52, 0.2);
+    this.thresholdLine.material = mats.accent('cpuThreshMat', STUDIO_COLORS.danger, 0.75);
 
-    // 12-segment radial cooldownPeriod ring (Stage 2-5)
+    // 12 glowing cooldown LED pips orbiting the outer dial rim
     for (let i = 0; i < 12; i++) {
       const ang = (i / 12) * Math.PI * 2;
-      const seg = MeshBuilder.CreateBox(`cdSeg_${i}`, { width: 0.16, height: 0.14, depth: 0.24 }, scene);
-      seg.parent = this.root;
-      seg.position.set(1.15 + Math.cos(ang) * 0.72, 0.56, -0.75 + Math.sin(ang) * 0.72);
-      seg.rotation.y = -ang;
-      seg.material = mats.accent(`cdSegMat_${i}`, STUDIO_COLORS.hpaCyan, 0.16);
-      this.cooldownSegments.push(seg);
+      const pip = MeshBuilder.CreateSphere(`cdPip_${i}`, { diameter: 0.16, segments: 10 }, scene);
+      pip.parent = this.root;
+      pip.position.set(Math.cos(ang) * 1.88, 0.48, Math.sin(ang) * 1.88);
+      pip.material = mats.accent(`cdPipMat_${i}`, STUDIO_COLORS.hpaCyan, 0.65);
+      this.cooldownPips.push(pip);
     }
 
-    // Stage 4/5 Cron Pre-warming halo ring
-    this.cronRing = MeshBuilder.CreateTorus('cronPrewarmRing', { diameter: 2.15, thickness: 0.11, tessellation: 28 }, scene);
+    // Hovering Stage 4/5 Cron Pre-warming liquid-glass halo
+    this.cronRing = MeshBuilder.CreateTorus(
+      'cronPrewarmRing',
+      { diameter: 4.9, thickness: 0.075, tessellation: 48 },
+      scene,
+    );
     this.cronRing.parent = this.root;
-    this.cronRing.position.set(-1.1, 2.05, 0);
-    this.cronRing.material = mats.accent('cronRingMat', STUDIO_COLORS.gatewayQueue, 0.2);
+    this.cronRing.position.set(0, 0.72, 0);
+    this.cronRing.material = mats.accent('cronRingMat', STUDIO_COLORS.gatewayQueue, 0.68);
 
-    this.tagStatus = this.createTag('scalerStatus', new Vector3(-0.9, 3.15, 0), 2.5);
-    this.tagFormula = this.createTag('scalerFormula', new Vector3(1.2, 2.75, 0.6), 2.3);
+    this.tagStatus = this.createTag('scalerStatus', new Vector3(-0.75, 1.65, 0), 2.5);
+    this.tagFormula = this.createTag('scalerFormula', new Vector3(1.15, 1.35, 0.6), 2.3);
   }
 
   protected getMacroInfo(snap: ChatbotSimSnapshot) {
@@ -101,31 +115,31 @@ export class AutoscalerBrainArtifact extends BaseArtifact {
       this.setTag(this.tagFormula, `CPU: ${snap.cpuUtilPerc.toFixed(0)}% / 50%`, STUDIO_COLORS.danger, false);
     } else {
       const statusColor = snap.scalerStatus === 'COOLDOWN_HOLD' ? STUDIO_COLORS.hpaCyan : STUDIO_COLORS.autoscaler;
-      this.setTag(this.tagStatus, `${snap.scalerStatus} → ${snap.desiredPods}`, statusColor, snap.scalerStatus === 'SCALING_UP' || snap.scalerStatus === 'ACTIVATING');
+      this.setTag(
+        this.tagStatus,
+        `${snap.scalerStatus} → ${snap.desiredPods}`,
+        statusColor,
+        snap.scalerStatus === 'SCALING_UP' || snap.scalerStatus === 'ACTIVATING',
+      );
       const extra = snap.cronPrewarmActive ? 'CRON PRE-WARM ON' : `POLL ${(snap.pollProgress * 100).toFixed(0)}%`;
       this.setTag(this.tagFormula, extra, snap.cronPrewarmActive ? STUDIO_COLORS.gatewayQueue : STUDIO_COLORS.hpaCyan, false);
     }
   }
 
   protected onUpdate(dt: number, snap: ChatbotSimSnapshot): void {
-    // Rotate KEDA radar in Stage 2-5, freeze in Stage 1
     if (snap.stage >= 2) {
       this.radarArm.rotation.y += dt * 2.4;
     }
 
-    // CPU meter height
-    const cpuFrac = Math.max(0.08, Math.min(1, snap.cpuUtilPerc / 100));
+    const cpuFrac = Math.max(0.14, Math.min(1, snap.cpuUtilPerc / 100));
     this.cpuBar.scaling.y += (cpuFrac - this.cpuBar.scaling.y) * Math.min(1, dt * 6);
-    this.cpuBar.position.y = 0.36 + (1.8 * this.cpuBar.scaling.y) * 0.5;
     this.thresholdLine.setEnabled(snap.stage === 1);
 
-    // Cooldown radial segments
     const litSegments = snap.stage >= 2 ? Math.ceil(snap.cooldownProgress * 12) : 0;
-    for (let i = 0; i < this.cooldownSegments.length; i++) {
-      this.cooldownSegments[i].setEnabled(i < litSegments);
+    for (let i = 0; i < this.cooldownPips.length; i++) {
+      this.cooldownPips[i].setEnabled(i < litSegments);
     }
 
-    // Cron pre-warm ring
     this.cronRing.setEnabled(snap.cronPrewarmActive);
     if (snap.cronPrewarmActive) {
       this.cronRing.rotation.y += dt * 0.9;

@@ -42,10 +42,11 @@ export class FlowConduit {
     this.id = config.id;
     this.root = new TransformNode(`conduit_${config.id}`, scene);
 
-    const curve = Curve3.CreateCatmullRomSpline(config.points, 18, false);
+    const curve = Curve3.CreateCatmullRomSpline(config.points, 20, false);
     this.pathPoints = curve.getPoints();
-    const radius = config.radius ?? 0.11;
+    const radius = config.radius ?? 0.095;
 
+    // Outer liquid-glass fiber jacket
     this.tube = MeshBuilder.CreateTube(
       `tube_${config.id}`,
       { path: this.pathPoints, radius, tessellation: 12, cap: Mesh.CAP_ALL },
@@ -56,16 +57,19 @@ export class FlowConduit {
 
     const accent = hex(config.colorHex);
     this.tubeMat = new PBRMaterial(`tubeMat_${config.id}`, scene);
-    this.tubeMat.albedoColor = Color3.Lerp(hex('#cbd5e1'), accent, 0.42);
-    this.tubeMat.metallic = 0.05;
-    this.tubeMat.roughness = 0.4;
-    this.tubeMat.alpha = 0.36;
+    this.tubeMat.albedoColor = Color3.Lerp(hex('#1e293b'), accent, 0.35);
+    this.tubeMat.metallic = 0.2;
+    this.tubeMat.roughness = 0.1;
+    this.tubeMat.clearCoat.isEnabled = true;
+    this.tubeMat.clearCoat.intensity = 1.0;
+    this.tubeMat.alpha = 0.28;
     this.tubeMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     this.tube.material = this.tubeMat;
 
+    // Glowing luminous optical core
     this.coreLine = MeshBuilder.CreateTube(
       `core_${config.id}`,
-      { path: this.pathPoints, radius: radius * 0.36, tessellation: 8 },
+      { path: this.pathPoints, radius: radius * 0.3, tessellation: 8 },
       scene,
     );
     this.coreLine.parent = this.root;
@@ -73,38 +77,41 @@ export class FlowConduit {
 
     const coreMat = new StandardMaterial(`coreMat_${config.id}`, scene);
     coreMat.diffuseColor = accent;
-    coreMat.emissiveColor = accent.scale(0.24);
+    coreMat.emissiveColor = accent.scale(0.65);
     coreMat.specularColor = Color3.Black();
+    coreMat.disableLighting = true;
     this.coreLine.material = coreMat;
 
+    // Bright glass-orb energy packets
     this.packetMat = new StandardMaterial(`packetMat_${config.id}`, scene);
-    this.packetMat.diffuseColor = accent;
-    this.packetMat.emissiveColor = accent.scale(0.45);
-    this.packetMat.specularColor = Color3.FromHexString('#e2e8f0');
+    this.packetMat.diffuseColor = Color3.White();
+    this.packetMat.emissiveColor = Color3.Lerp(accent, Color3.White(), 0.45);
+    this.packetMat.specularColor = Color3.White();
+    this.packetMat.disableLighting = true;
   }
 
   public spawnPulse(reverse = false, intensity = 1): void {
     if (this.packets.length > 14) return;
     let bead = this.beadPool.pop();
     if (!bead) {
-      bead = MeshBuilder.CreateSphere(`bead_${this.id}_${this.packets.length}`, { diameter: 0.34, segments: 10 }, this.scene);
+      bead = MeshBuilder.CreateSphere(`bead_${this.id}_${this.packets.length}`, { diameter: 0.28, segments: 10 }, this.scene);
       bead.parent = this.root;
       bead.material = this.packetMat;
       bead.isPickable = false;
     }
-    const scale = Math.min(1.35, Math.max(0.85, intensity));
+    const scale = Math.min(1.3, Math.max(0.85, intensity));
     bead.scaling.setAll(scale);
     bead.setEnabled(true);
 
     const startIdx = reverse ? this.pathPoints.length - 1 : 0;
     bead.position.copyFrom(this.pathPoints[startIdx]);
-    this.packets.push({ mesh: bead, t: 0, speed: 0.78 + Math.random() * 0.14, reverse });
+    this.packets.push({ mesh: bead, t: 0, speed: 0.82 + Math.random() * 0.14, reverse });
   }
 
   public setVisibilityFactor(alpha: number): void {
     const visible = alpha > 0.03;
     this.root.setEnabled(visible);
-    if (visible) this.tubeMat.alpha = 0.36 * alpha;
+    if (visible) this.tubeMat.alpha = 0.28 * alpha;
   }
 
   public update(dt: number): void {

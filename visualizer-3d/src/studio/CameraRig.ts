@@ -16,10 +16,10 @@ export interface CameraPreset {
 }
 
 export const OVERVIEW_PRESET: CameraPreset = {
-  target: new Vector3(0.0, 0.9, -0.4),
+  target: new Vector3(-0.9, 0.65, -0.3),
   alpha: Math.PI * 0.34,
   beta: Math.PI * 0.31,
-  radius: 36,
+  radius: 40.5,
 };
 
 export class CameraRig {

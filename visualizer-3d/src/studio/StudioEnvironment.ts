@@ -2,11 +2,12 @@ import {
   Color3,
   DirectionalLight,
   DynamicTexture,
+  Engine,
   HemisphericLight,
   ImageProcessingConfiguration,
   Mesh,
   MeshBuilder,
-  PBRMaterial,
+  RawCubeTexture,
   Scene,
   ShadowGenerator,
   StandardMaterial,
@@ -19,104 +20,178 @@ export interface StudioRig {
   floor: Mesh;
 }
 
+/**
+ * Generates a lightweight 32x32 procedural chromatic studio cubemap (warm amber/gold
+ * left softbox + cool ice-blue right softbox + crisp overhead highlight) so PBR
+ * liquid-glass bezels and clearcoat domes shimmer realistically with zero external HDR files.
+ */
+function createChromaticLiquidEnv(scene: Scene): RawCubeTexture {
+  const size = 32;
+  const faceData: ArrayBufferView[] = [];
+
+  // Cube face order in Babylon RawCubeTexture: +X, -X, +Y, -Y, +Z, -Z
+  const faceDirs: Array<(u: number, v: number) => [number, number, number]> = [
+    (u, v) => [1, -v, -u],  // +X
+    (u, v) => [-1, -v, u],  // -X
+    (u, v) => [u, 1, v],    // +Y
+    (u, v) => [u, -1, -v],  // -Y
+    (u, v) => [u, -v, 1],   // +Z
+    (u, v) => [-u, -v, -1], // -Z
+  ];
+
+  const amberDir = new Vector3(-0.72, 0.45, 0.52).normalize();
+  const iceDir = new Vector3(0.68, 0.38, -0.62).normalize();
+  const topDir = new Vector3(0.05, 0.98, 0.18).normalize();
+  const dir = new Vector3();
+
+  for (let f = 0; f < 6; f++) {
+    const buf = new Uint8Array(size * size * 4);
+    const mapDir = faceDirs[f];
+    for (let y = 0; y < size; y++) {
+      const v = (y / (size - 1)) * 2 - 1;
+      for (let x = 0; x < size; x++) {
+        const u = (x / (size - 1)) * 2 - 1;
+        const [dx, dy, dz] = mapDir(u, v);
+        dir.set(dx, dy, dz).normalize();
+
+        // Base dark studio cavity
+        let r = 8;
+        let g = 11;
+        let b = 18;
+
+        // Warm amber-coral rim softbox
+        const aDot = Math.max(0, Vector3.Dot(dir, amberDir));
+        const aGlow = Math.pow(aDot, 4.5);
+        r += aGlow * 245;
+        g += aGlow * 145;
+        b += aGlow * 82;
+
+        // Cool ice-blue specular softbox
+        const iDot = Math.max(0, Vector3.Dot(dir, iceDir));
+        const iGlow = Math.pow(iDot, 4.0);
+        r += iGlow * 115;
+        g += iGlow * 195;
+        b += iGlow * 255;
+
+        // Overhead white studio ring light
+        const tDot = Math.max(0, Vector3.Dot(dir, topDir));
+        const tGlow = Math.pow(tDot, 10.0);
+        r += tGlow * 220;
+        g += tGlow * 230;
+        b += tGlow * 245;
+
+        // Subtle horizon chrome band for glass edges
+        const horizon = Math.exp(-Math.pow((dir.y - 0.12) * 5.2, 2));
+        r += horizon * 55;
+        g += horizon * 68;
+        b += horizon * 88;
+
+        const idx = (y * size + x) * 4;
+        buf[idx] = Math.min(255, Math.round(r));
+        buf[idx + 1] = Math.min(255, Math.round(g));
+        buf[idx + 2] = Math.min(255, Math.round(b));
+        buf[idx + 3] = 255;
+      }
+    }
+    faceData.push(buf);
+  }
+
+  const tex = new RawCubeTexture(
+    scene,
+    faceData,
+    size,
+    Engine.TEXTUREFORMAT_RGBA,
+    Engine.TEXTURETYPE_UNSIGNED_BYTE,
+    false,
+    false,
+    Engine.TEXTURE_TRILINEAR_SAMPLINGMODE,
+  );
+  tex.level = 1.15;
+  return tex;
+}
+
 export function createStudioEnvironment(scene: Scene): StudioRig {
   scene.clearColor = STUDIO_COLORS.bgClear;
-  scene.ambientColor = Color3.FromHexString('#c8d3e0');
+  scene.ambientColor = Color3.FromHexString('#0b101b');
   scene.fogMode = Scene.FOGMODE_LINEAR;
-  scene.fogColor = Color3.FromHexString('#dde5ef');
-  scene.fogStart = 62;
-  scene.fogEnd = 128;
+  scene.fogColor = Color3.FromHexString('#050608');
+  scene.fogStart = 54;
+  scene.fogEnd = 112;
+
+  scene.environmentTexture = createChromaticLiquidEnv(scene);
+  scene.environmentIntensity = 1.25;
 
   scene.imageProcessingConfiguration.toneMappingEnabled = true;
   scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-  scene.imageProcessingConfiguration.exposure = 0.92;
-  scene.imageProcessingConfiguration.contrast = 1.08;
+  scene.imageProcessingConfiguration.exposure = 1.15;
+  scene.imageProcessingConfiguration.contrast = 1.14;
 
-  const hemi = new HemisphericLight('studioHemi', new Vector3(0.2, 1, 0.25), scene);
-  hemi.intensity = 0.58;
-  hemi.diffuse = Color3.FromHexString('#f8fafc');
-  hemi.groundColor = Color3.FromHexString('#7c8da3');
+  // Soft overhead skylight
+  const hemi = new HemisphericLight('studioHemi', new Vector3(0.1, 1, 0.2), scene);
+  hemi.intensity = 0.42;
+  hemi.diffuse = Color3.FromHexString('#e2e8f0');
+  hemi.groundColor = Color3.FromHexString('#090c14');
 
-  const keyLight = new DirectionalLight('studioKey', new Vector3(-0.55, -1.0, -0.45).normalize(), scene);
-  keyLight.position = new Vector3(24, 38, 18);
-  keyLight.intensity = 0.88;
-  keyLight.diffuse = Color3.FromHexString('#fffaf2');
-  keyLight.specular = Color3.FromHexString('#f1f5f9');
+  // Warm amber-white key light (creates liquid glass specular edge)
+  const keyLight = new DirectionalLight('studioKey', new Vector3(-0.55, -0.95, -0.45).normalize(), scene);
+  keyLight.position = new Vector3(24, 34, 18);
+  keyLight.intensity = 1.15;
+  keyLight.diffuse = Color3.FromHexString('#ffe7d1');
+  keyLight.specular = Color3.FromHexString('#ffbd85');
 
-  const fillLight = new DirectionalLight('studioFill', new Vector3(0.7, -0.45, 0.55).normalize(), scene);
-  fillLight.position = new Vector3(-24, 16, -16);
-  fillLight.intensity = 0.28;
-  fillLight.diffuse = Color3.FromHexString('#cfe2ff');
+  // Cool ice-blue rim counter-light (creates dual chromatic glass reflection)
+  const rimLight = new DirectionalLight('studioRim', new Vector3(0.68, -0.42, 0.58).normalize(), scene);
+  rimLight.position = new Vector3(-24, 16, -18);
+  rimLight.intensity = 0.78;
+  rimLight.diffuse = Color3.FromHexString('#7cc6ff');
+  rimLight.specular = Color3.FromHexString('#bae6fd');
 
   const shadowGenerator = new ShadowGenerator(1024, keyLight);
   shadowGenerator.usePercentageCloserFiltering = true;
   shadowGenerator.filteringQuality = ShadowGenerator.QUALITY_LOW;
   shadowGenerator.bias = 0.00045;
   shadowGenerator.normalBias = 0.015;
-  shadowGenerator.darkness = 0.34;
+  shadowGenerator.darkness = 0.55;
 
-  const floor = createStudioFloor(scene);
+  const floor = createDotMatrixFloor(scene);
   return { shadowGenerator, floor };
 }
 
-function createStudioFloor(scene: Scene): Mesh {
-  const floor = MeshBuilder.CreateGround('studioFloor', { width: 130, height: 130, subdivisions: 2 }, scene);
+function createDotMatrixFloor(scene: Scene): Mesh {
+  const floor = MeshBuilder.CreateGround('studioFloor', { width: 140, height: 140, subdivisions: 2 }, scene);
   floor.position.y = -0.02;
   floor.receiveShadows = true;
 
-  const size = 1024;
-  const tex = new DynamicTexture('studioGridTex', { width: size, height: size }, scene, true);
+  // Dark obsidian dot-matrix canvas matching reference screenshot
+  const size = 512;
+  const tex = new DynamicTexture('obsidianDotTex', { width: size, height: size }, scene, true);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
 
-  ctx.fillStyle = '#d9e2ec';
+  ctx.fillStyle = '#050608';
   ctx.fillRect(0, 0, size, size);
 
-  ctx.strokeStyle = 'rgba(100, 116, 139, 0.14)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i <= size; i += 64) {
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i, size);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(0, i);
-    ctx.lineTo(size, i);
-    ctx.stroke();
+  const step = 32;
+  for (let y = step / 2; y < size; y += step) {
+    for (let x = step / 2; x < size; x += step) {
+      ctx.beginPath();
+      ctx.arc(x, y, 4.4, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.26)';
+      ctx.fill();
+    }
   }
 
-  ctx.strokeStyle = 'rgba(71, 85, 105, 0.22)';
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i <= size; i += 256) {
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i, size);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(0, i);
-    ctx.lineTo(size, i);
-    ctx.stroke();
-  }
-
-  tex.uScale = 13;
-  tex.vScale = 13;
+  tex.uScale = 22;
+  tex.vScale = 22;
   tex.anisotropicFilteringLevel = 8;
   tex.update();
 
   const floorMat = new StandardMaterial('studioFloorMat', scene);
   floorMat.diffuseTexture = tex;
+  floorMat.emissiveTexture = tex;
+  floorMat.emissiveColor = new Color3(0.85, 0.88, 0.95);
   floorMat.specularColor = Color3.Black();
-  floorMat.emissiveColor = Color3.FromHexString('#1e293b').scale(0.08);
+  floorMat.disableLighting = true;
   floor.material = floorMat;
-
-  const stagePad = MeshBuilder.CreateBox('clusterStagePad', { width: 32, height: 0.14, depth: 23 }, scene);
-  stagePad.position.set(0, -0.06, -0.4);
-  stagePad.receiveShadows = true;
-
-  const padMat = new PBRMaterial('stagePadMat', scene);
-  padMat.albedoColor = Color3.FromHexString('#e6ecf3');
-  padMat.metallic = 0.0;
-  padMat.roughness = 0.88;
-  stagePad.material = padMat;
 
   return floor;
 }

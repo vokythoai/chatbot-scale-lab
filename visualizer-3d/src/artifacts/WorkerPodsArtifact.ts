@@ -4,9 +4,9 @@ import { STUDIO_COLORS, hex, type StudioMaterialFactory } from '../studio/palett
 import { BaseArtifact, type DiegeticTag } from './BaseArtifact';
 
 export class WorkerPodsArtifact extends BaseArtifact {
-  private readonly podMeshes: Mesh[] = [];
+  private readonly podChips: Mesh[] = [];
   private readonly podMats: PBRMaterial[] = [];
-  private readonly pausePodMeshes: Mesh[] = [];
+  private readonly pausePodChips: Mesh[] = [];
   private readonly tagPods: DiegeticTag;
   private readonly tagPause: DiegeticTag;
 
@@ -17,49 +17,68 @@ export class WorkerPodsArtifact extends BaseArtifact {
       title: 'Pod & Node Bays',
       accentHex: STUDIO_COLORS.workerPods,
       position: new Vector3(-2.0, 0, 4.3),
-      focusOffset: new Vector3(0, 1.2, 0),
-      badgeHeight: 4.3,
+      focusOffset: new Vector3(0, 0.7, 0),
+      badgeHeight: 2.75,
     });
 
-    this.buildPlinth(8.6, 4.6, STUDIO_COLORS.workerPods);
+    // Wide low-profile liquid-glass orchestration dock with K8s hex emblem on the left
+    this.buildLiquidPillNode(9.4, 4.0, STUDIO_COLORS.workerPods, {
+      type: 'pods',
+      offsetX: -3.25,
+      diameter: 2.25,
+    });
 
-    // 10 Architectural Pod Bays (2 rows x 5 cols)
+    // 10 sleek flat hexagonal Kubernetes Pod chips (2 rows x 5 cols — zero boxy towers!)
     for (let i = 0; i < 10; i++) {
       const col = i % 5;
       const row = Math.floor(i / 5);
-      const x = -3.2 + col * 1.3;
-      const z = -1.0 + row * 1.9;
+      const x = -1.35 + col * 1.05;
+      const z = -0.68 + row * 1.36;
 
-      const bay = MeshBuilder.CreateBox(`podBay_${i}`, { width: 1.05, height: 0.08, depth: 1.25 }, scene);
-      bay.parent = this.root;
-      bay.position.set(x, 0.4, z);
-      bay.material = mats.metal(`podBayMat_${i}`, STUDIO_COLORS.aluminum, 0.55);
+      // Subtle recessed socket ring
+      const socket = MeshBuilder.CreateTorus(
+        `podSocket_${i}`,
+        { diameter: 0.78, thickness: 0.045, tessellation: 6 },
+        scene,
+      );
+      socket.parent = this.root;
+      socket.position.set(x, 0.35, z);
+      socket.material = mats.metal(`podSocketMat_${i}`, '#334155', 0.35);
+      socket.isPickable = false;
 
-      const pod = MeshBuilder.CreateBox(`podCube_${i}`, { width: 0.88, height: 1.3, depth: 1.02 }, scene);
-      pod.parent = this.root;
-      pod.position.set(x, 1.08, z);
-      const pMat = mats.accent(`podMat_${i}`, STUDIO_COLORS.running, 0.1, true);
-      pod.material = pMat;
-      pod.setEnabled(false);
-      this.registerShadow(pod);
-      this.registerPickable(pod);
-      this.podMeshes.push(pod);
+      // Flat beveled hexagonal pod chip (tessellation: 6 = iconic K8s pod silhouette!)
+      const chip = MeshBuilder.CreateCylinder(
+        `podChip_${i}`,
+        { diameter: 0.74, height: 0.28, tessellation: 6 },
+        scene,
+      );
+      chip.parent = this.root;
+      chip.position.set(x, 0.5, z);
+      const pMat = mats.accent(`podMat_${i}`, STUDIO_COLORS.running, 0.45, true);
+      chip.material = pMat;
+      chip.setEnabled(false);
+      this.registerPickable(chip);
+      this.podChips.push(chip);
       this.podMats.push(pMat);
     }
 
-    // 2 Dedicated Over-provisioning Pause Pod slots on the right edge (Stage 4 & 5!)
+    // 2 Dedicated Frosted-Gold Pause Pod hex chips on the right bay (Stage 4 & 5!)
     for (let i = 0; i < 2; i++) {
-      const z = -1.0 + i * 1.9;
-      const pauseBox = MeshBuilder.CreateBox(`pausePod_${i}`, { width: 0.92, height: 1.2, depth: 1.04 }, scene);
-      pauseBox.parent = this.root;
-      pauseBox.position.set(3.45, 1.05, z);
-      pauseBox.material = mats.glass(`pausePodMat_${i}`, STUDIO_COLORS.pausePod, 0.52);
-      this.registerPickable(pauseBox);
-      this.pausePodMeshes.push(pauseBox);
+      const z = -0.68 + i * 1.36;
+      const pauseChip = MeshBuilder.CreateCylinder(
+        `pausePod_${i}`,
+        { diameter: 0.78, height: 0.26, tessellation: 6 },
+        scene,
+      );
+      pauseChip.parent = this.root;
+      pauseChip.position.set(3.85, 0.5, z);
+      pauseChip.material = mats.liquidGlass(`pausePodMat_${i}`, STUDIO_COLORS.pausePod, 0.58);
+      this.registerPickable(pauseChip);
+      this.pausePodChips.push(pauseChip);
     }
 
-    this.tagPods = this.createTag('podsCount', new Vector3(-0.6, 3.05, 0), 2.5);
-    this.tagPause = this.createTag('pauseInfo', new Vector3(3.45, 2.95, 0), 2.5);
+    this.tagPods = this.createTag('podsCount', new Vector3(0.4, 1.55, 0), 2.5);
+    this.tagPause = this.createTag('pauseInfo', new Vector3(3.85, 1.65, 0), 2.5);
   }
 
   protected getMacroInfo(snap: ChatbotSimSnapshot) {
@@ -101,9 +120,9 @@ export class WorkerPodsArtifact extends BaseArtifact {
     const bySlot = new Map<number, (typeof snap.pods)[number]>();
     for (const p of snap.pods) bySlot.set(p.slotIndex, p);
 
-    for (let i = 0; i < this.podMeshes.length; i++) {
+    for (let i = 0; i < this.podChips.length; i++) {
       const pod = bySlot.get(i);
-      const mesh = this.podMeshes[i];
+      const mesh = this.podChips[i];
       if (!pod) {
         mesh.setEnabled(false);
         continue;
@@ -111,21 +130,19 @@ export class WorkerPodsArtifact extends BaseArtifact {
       mesh.setEnabled(true);
       const c = hex(this.colorForPhase(pod.phase));
       this.podMats[i].albedoColor = c;
-      this.podMats[i].emissiveColor = c.scale(0.12);
+      this.podMats[i].emissiveColor = c.scale(0.5);
 
-      const targetScaleY = pod.phase === 'Running' ? 1.0 : pod.phase === 'Terminating' ? 0.35 : 0.65;
-      mesh.scaling.y += (targetScaleY - mesh.scaling.y) * Math.min(1, dt * 8);
-      mesh.position.y = 0.44 + 0.65 * mesh.scaling.y;
+      const targetY = pod.phase === 'Running' ? 0.56 : pod.phase === 'Terminating' ? 0.36 : 0.44;
+      mesh.position.y += (targetY - mesh.position.y) * Math.min(1, dt * 8);
     }
 
-    // Pause Pods animation: seated gently vs lifted/evicted when preempted!
     const showPause = snap.stage >= 4;
-    for (let i = 0; i < this.pausePodMeshes.length; i++) {
-      const pm = this.pausePodMeshes[i];
+    for (let i = 0; i < this.pausePodChips.length; i++) {
+      const pm = this.pausePodChips[i];
       pm.setEnabled(showPause);
       if (!showPause) continue;
       const isPreempted = i >= snap.pausePodsSeated;
-      const targetY = isPreempted ? 2.45 + Math.sin(snap.simTime * 5) * 0.12 : 1.04;
+      const targetY = isPreempted ? 1.35 + Math.sin(snap.simTime * 5) * 0.08 : 0.52;
       pm.position.y += (targetY - pm.position.y) * Math.min(1, dt * 6);
     }
   }
