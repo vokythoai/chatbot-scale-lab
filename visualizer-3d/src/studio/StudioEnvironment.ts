@@ -8,6 +8,7 @@ import {
   Mesh,
   MeshBuilder,
   RawCubeTexture,
+  RenderTargetTexture,
   Scene,
   ShadowGenerator,
   StandardMaterial,
@@ -153,6 +154,10 @@ export function createStudioEnvironment(scene: Scene): StudioRig {
   shadowGenerator.bias = 0.00045;
   shadowGenerator.normalBias = 0.015;
   shadowGenerator.darkness = 0.55;
+  const shadowMap = shadowGenerator.getShadowMap();
+  if (shadowMap) {
+    shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+  }
 
   const floor = createDotMatrixFloor(scene);
   return { shadowGenerator, floor };

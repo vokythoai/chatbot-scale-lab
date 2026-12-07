@@ -46,7 +46,16 @@ export class StudioOverlay {
   private elToast!: HTMLElement;
   private nodeLabelEls = new Map<
     ComponentId,
-    { root: HTMLButtonElement; dot: HTMLSpanElement; title: HTMLSpanElement; status: HTMLSpanElement }
+    {
+      root: HTMLButtonElement;
+      dot: HTMLSpanElement;
+      title: HTMLSpanElement;
+      status: HTMLSpanElement;
+      lastX: number;
+      lastY: number;
+      lastVisible: boolean | null;
+      lastAccent: string;
+    }
   >();
 
   constructor(
@@ -232,7 +241,16 @@ export class StudioOverlay {
         this.syncDockUI();
       });
       layer.appendChild(btn);
-      this.nodeLabelEls.set(c.id, { root: btn, dot, title, status });
+      this.nodeLabelEls.set(c.id, {
+        root: btn,
+        dot,
+        title,
+        status,
+        lastX: Number.NaN,
+        lastY: Number.NaN,
+        lastVisible: null,
+        lastAccent: '',
+      });
     }
   }
 
@@ -397,19 +415,34 @@ export class StudioOverlay {
   }
 
   public updateFromSnapshot(snap: ChatbotSimSnapshot): void {
-    // Sync crisp native-Retina projected HTML labels with 3D node positions
+    // Sync crisp native-Retina projected HTML labels only when coordinates/text actually change
     for (const lbl of this.cluster.getProjectedLabels()) {
       const el = this.nodeLabelEls.get(lbl.id);
       if (!el) continue;
       if (!lbl.inView) {
-        el.root.style.opacity = '0';
-        el.root.style.pointerEvents = 'none';
+        if (el.lastVisible !== false) {
+          el.lastVisible = false;
+          el.root.style.opacity = '0';
+          el.root.style.pointerEvents = 'none';
+        }
         continue;
       }
-      el.root.style.opacity = '1';
-      el.root.style.pointerEvents = 'auto';
-      el.root.style.transform = `translate3d(${Math.round(lbl.screenX)}px, ${Math.round(lbl.screenY)}px, 0) translate(-50%, -100%)`;
-      el.dot.style.background = lbl.accent;
+      if (el.lastVisible !== true) {
+        el.lastVisible = true;
+        el.root.style.opacity = '1';
+        el.root.style.pointerEvents = 'auto';
+      }
+      const rx = Math.round(lbl.screenX);
+      const ry = Math.round(lbl.screenY);
+      if (el.lastX !== rx || el.lastY !== ry) {
+        el.lastX = rx;
+        el.lastY = ry;
+        el.root.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -100%)`;
+      }
+      if (el.lastAccent !== lbl.accent) {
+        el.lastAccent = lbl.accent;
+        el.dot.style.background = lbl.accent;
+      }
       if (el.title.textContent !== lbl.title) el.title.textContent = lbl.title;
       if (el.status.textContent !== lbl.status) el.status.textContent = lbl.status;
     }

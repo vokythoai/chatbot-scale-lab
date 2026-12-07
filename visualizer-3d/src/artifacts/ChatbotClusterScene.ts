@@ -47,7 +47,7 @@ export class ChatbotClusterScene {
       stencil: true,
       antialias: true,
     });
-    this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
+    this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.5));
 
     this.scene = new Scene(this.engine);
     this.cameraRig = new CameraRig(this.scene, canvas);
@@ -300,7 +300,7 @@ export class ChatbotClusterScene {
 
   public setEcoMode(enabled: boolean): void {
     this.ecoMode = enabled;
-    this.engine.setHardwareScalingLevel(enabled ? 1 : 1 / Math.min(window.devicePixelRatio || 1, 2));
+    this.engine.setHardwareScalingLevel(enabled ? 1 : 1 / Math.min(window.devicePixelRatio || 1, 1.5));
   }
 
   public isEcoMode(): boolean {
