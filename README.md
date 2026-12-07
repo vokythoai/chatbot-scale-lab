@@ -1,7 +1,7 @@
 # Chatbot Scale Lab
 
 > **Interactive 3D Visualizer (GitHub Pages):** https://vokythoai.github.io/chatbot-scale-lab/  
-> Hands-on Kubernetes scaling lab for **AI Chatbots & Agentic Systems** — evolving from naive CPU HPA through **KEDA**, **Redis Streams**, **vLLM Prometheus metrics**, **Pause Pods**, **Production Guardrails**, and **3-Tier User Memory** (Valkey + Floci DynamoDB/S3 + PostgreSQL `pgvector`), paired with a **Babylon.js 3D Isometric Visualizer** supporting both browser simulation and live `kind` cluster telemetry.
+> Hands-on Kubernetes scaling lab for **AI Chatbots & Agentic Systems** — evolving from naive CPU HPA through **KEDA**, **HTTP SSE / Redis Streams**, **vLLM Prometheus metrics**, **Pause Pods**, **Production Guardrails**, and **3-Tier User Memory** (Valkey + Floci DynamoDB/S3 + PostgreSQL `pgvector`), paired with a **Babylon.js Obsidian Liquid Glass 3D Visualizer** supporting both browser simulation and live `kind` cluster telemetry.
 
 ---
 
@@ -84,15 +84,15 @@ make visualizer
 | Path | Description |
 | :--- | :--- |
 | `cmd/mock-vllm` | Mock vLLM server simulating continuous batching, KV-cache pressure, and Prometheus `/metrics` |
-| `cmd/chatbot-api` | HTTP chat & `/persona` API with optional guardrails, HMAC auth, and 3-tier memory |
+| `cmd/chatbot-api` | HTTP SSE (`text/event-stream`) & JSON chat + `/persona` API with guardrails, HMAC auth, and 3-tier memory |
 | `cmd/ws-gateway` | Persistent SSE/WebSocket gateway backed by Redis Streams + Pub/Sub |
 | `cmd/rag-worker` | Async Redis Streams worker with heartbeated idempotency locks and `XPendingExt`/`XClaim` recovery |
-| `cmd/loadgen` | Concurrent ramp-up load generator reporting latency percentiles, cache hits, 429s, and 400s |
+| `cmd/loadgen` | Concurrent ramp-up load generator reporting total latency, SSE TTFT percentiles, cache hits, 429s, and 400s |
 | `cmd/telemetry-bridge` | Local HTTP/SSE bridge streaming live `kind` / Prometheus / Redis metrics to `visualizer-3d` |
 | `internal/guardrails` | Token-bucket rate limiter, semantic cache, PII redactor, prompt-injection filter, idempotency |
 | `internal/memory` | 3-tier memory manager (Valkey monotonic cache + Floci DynamoDB/S3 + PostgreSQL `pgvector`) |
 | `stages/00..05` | Kubernetes & KEDA manifests for shared infra and each evolutionary stage |
-| `visualizer-3d` | Babylon.js Clean Isometric Studio 3D visualizer |
+| `visualizer-3d` | Babylon.js Obsidian Liquid Glass 3D architecture visualizer (see [`visualizer-3d/style.md`](visualizer-3d/style.md)) |
 
 ## License
 

@@ -123,7 +123,7 @@ export class ChatbotScaleEngine {
       this.cronPrewarmActive = true;
       this.cooldownDuration = 24;
       this.spawnInitialPods(2, 'vllm');
-      this.pushLog('GUARD', 'Stage 05: Token Rate Limit + Semantic Cache + PII Guardrails enabled.');
+      this.pushLog('GUARD', 'Stage 05: HTTP SSE + Rate Limit + Semantic Cache + 3-Tier Memory enabled.');
     }
   }
 

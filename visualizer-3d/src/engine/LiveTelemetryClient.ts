@@ -147,6 +147,7 @@ export class LiveTelemetryClient {
     const lp = this.payload;
     const rawPods = Array.isArray(lp.pods) ? lp.pods : [];
     const gwCount = rawPods.filter((p) => p.role === 'ws-gateway').length;
+    const apiCount = rawPods.filter((p) => p.role === 'chatbot-api').length;
     const workerPods = rawPods.filter((p) => p.role !== 'ws-gateway');
 
     const pods: PodInstance[] = workerPods.slice(0, 10).map((p, idx) => ({
@@ -201,7 +202,7 @@ export class LiveTelemetryClient {
       blockedPerSec: blocked,
       rateLimitedPerSec: rateLim,
       costPer1MTokensUsd: stage === 5 ? 0.44 : stage === 4 ? 0.72 : 1.1,
-      gatewayReplicas: stage >= 3 ? gwCount : pods.length,
+      gatewayReplicas: stage === 5 ? (apiCount || gwCount) : stage >= 3 ? gwCount : pods.length,
       interceptorBuffered: 0,
       queueDepth: Math.round(queueDepth),
       scalerModeLabel: stage === 1 ? 'CPU HPA (50%)' : 'KEDA LIVE',

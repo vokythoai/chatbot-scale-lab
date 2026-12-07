@@ -90,6 +90,13 @@ export class GatewayQueueArtifact extends BaseArtifact {
         accent: STUDIO_COLORS.autoscaler,
       };
     }
+    if (snap.stage === 5) {
+      return {
+        title: 'HTTP SSE + Valkey / 3-Tier Mem',
+        status: `SSE GW:${snap.gatewayReplicas} (PDB) · Cache:${Math.round(snap.semanticCacheHitRate * 100)}%`,
+        accent: STUDIO_COLORS.gatewayQueue,
+      };
+    }
     return {
       title: 'WS Gateway + Redis Stream',
       status: `GW: ${snap.gatewayReplicas} (PDB) · Lag: ${snap.queueDepth}`,

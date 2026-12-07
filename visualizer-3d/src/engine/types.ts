@@ -71,12 +71,12 @@ export const STAGE_DEFINITIONS: Record<StageNumber, StageDefinition> = {
   },
   5: {
     stage: 5,
-    shortTitle: '05 · Prod Guardrails',
-    title: 'Stage 05: Production Guardrails & Semantic Cache',
-    bottleneck: 'Production-ready: latency, cost, safety & Day-2 observability balanced.',
-    solution: 'Token Rate Limit + Semantic Cache + PII/Injection Guardrails + Idempotency + SLOs.',
+    shortTitle: '05 · Prod SSE + Memory',
+    title: 'Stage 05: HTTP SSE, Guardrails & 3-Tier Memory',
+    bottleneck: 'Full production stack: TTFT, token cost, tenant safety & long-term recall balanced.',
+    solution: 'HTTP SSE Streaming + Rate Limit + Semantic Cache + HMAC + 3-Tier Memory (Valkey, Floci DynamoDB/S3, pgvector).',
     manifestPath: 'stages/05-production-guardrails/manifests.yaml',
-    accentHex: '#059669',
+    accentHex: '#34d399',
   },
 };
 
