@@ -332,8 +332,7 @@ export class StudioOverlay {
     ecoBtn.addEventListener('click', () => {
       const next = !this.cluster.isEcoMode();
       this.cluster.setEcoMode(next);
-      ecoBtn.textContent = next ? 'Eco 30fps' : '60fps HiDPI';
-      ecoBtn.classList.toggle('eco-active', next);
+      this.syncEcoUI(next);
       this.showToast(next ? 'Eco Mode (30fps) — low fan/GPU usage' : 'High-Res 60fps Mode');
     });
 
@@ -396,6 +395,13 @@ export class StudioOverlay {
   public syncModeUI(mode: 'simulation' | 'live'): void {
     this.elModeSim.classList.toggle('active', mode === 'simulation');
     this.elModeLive.classList.toggle('active', mode === 'live');
+  }
+
+  public syncEcoUI(eco: boolean): void {
+    const ecoBtn = this.root.querySelector<HTMLButtonElement>('#btnEco');
+    if (!ecoBtn) return;
+    ecoBtn.textContent = eco ? 'Eco 30fps' : '60fps HiDPI';
+    ecoBtn.classList.toggle('eco-active', eco);
   }
 
   public syncStageUI(stage: StageNumber): void {

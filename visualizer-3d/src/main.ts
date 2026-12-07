@@ -42,6 +42,21 @@ function bootstrap(): void {
   if (params.get('clean') === '1') {
     overlay.setCleanMode(true);
   }
+  if (params.get('fps') === '60' || params.get('eco') === '0') {
+    cluster.setEcoMode(false);
+    overlay.syncEcoUI(false);
+  }
+
+  // Allow host embeds (e.g. blog articles) to pause/resume rendering when scrolled offscreen
+  window.addEventListener('message', (ev) => {
+    const msg = ev.data as { type?: string } | null;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'viz-pause') {
+      cluster.setRenderPaused(true);
+    } else if (msg.type === 'viz-resume') {
+      cluster.setRenderPaused(false);
+    }
+  });
   const focusParam = params.get('focus') as ComponentId | null;
   if (focusParam && VALID_COMPONENTS.has(focusParam)) {
     if (params.get('solo') === '1') {
