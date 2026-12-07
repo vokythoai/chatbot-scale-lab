@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -52,6 +54,8 @@ func main() {
 		latencies     []float64
 		hitLatencies  []float64
 		missLatencies []float64
+		ttftAll       []float64
+		missTTFT      []float64
 	)
 
 	fmt.Printf("🚀 Chatbot LoadGen -> %s (Host=%q) | peak_users=%d | ramp=%s | duration=%s\n",
@@ -121,33 +125,72 @@ func main() {
 
 				t0 := time.Now()
 				resp, err := client.Do(req)
-				lat := float64(time.Since(t0).Milliseconds())
 				if err != nil {
 					if ctx.Err() == nil {
 						errCount.Add(1)
 					}
 					continue
 				}
-				body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+
+				isSSE := strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream")
+				var (
+					hadError bool
+					isHit    bool
+					ttftMs   float64 = -1
+				)
+				if isSSE {
+					scanner := bufio.NewScanner(io.LimitReader(resp.Body, 1<<20))
+					for scanner.Scan() {
+						line := scanner.Text()
+						if !strings.HasPrefix(line, "data: ") {
+							continue
+						}
+						data := strings.TrimPrefix(line, "data: ")
+						if data == "[DONE]" {
+							break
+						}
+						if strings.Contains(data, `"error":`) {
+							hadError = true
+						}
+						if strings.Contains(data, `"cache_hit":true`) {
+							isHit = true
+						}
+						if ttftMs < 0 && strings.Contains(data, `"delta":`) {
+							ttftMs = float64(time.Since(t0).Milliseconds())
+						}
+					}
+					if scanner.Err() != nil && ctx.Err() == nil {
+						hadError = true
+					}
+				} else {
+					body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+					hadError = bytes.Contains(body, []byte(`"error":`))
+					isHit = bytes.Contains(body, []byte(`"cache_hit":true`))
+				}
 				_ = resp.Body.Close()
+				totalMs := float64(time.Since(t0).Milliseconds())
 
 				switch resp.StatusCode {
 				case http.StatusOK:
-					// Detect SSE error payloads returned inside a 200 text/event-stream
-					if bytes.Contains(body, []byte(`"error":`)) {
+					if hadError {
 						errCount.Add(1)
 					} else {
 						okCount.Add(1)
-						isHit := bytes.Contains(body, []byte(`"cache_hit":true`))
 						if isHit {
 							cacheHits.Add(1)
 						}
 						mu.Lock()
-						latencies = append(latencies, lat)
+						latencies = append(latencies, totalMs)
 						if isHit {
-							hitLatencies = append(hitLatencies, lat)
+							hitLatencies = append(hitLatencies, totalMs)
 						} else {
-							missLatencies = append(missLatencies, lat)
+							missLatencies = append(missLatencies, totalMs)
+						}
+						if ttftMs >= 0 {
+							ttftAll = append(ttftAll, ttftMs)
+							if !isHit {
+								missTTFT = append(missTTFT, ttftMs)
+							}
 						}
 						mu.Unlock()
 					}
@@ -174,6 +217,8 @@ func main() {
 	sort.Float64s(latencies)
 	sort.Float64s(hitLatencies)
 	sort.Float64s(missLatencies)
+	sort.Float64s(ttftAll)
+	sort.Float64s(missTTFT)
 
 	pct := func(vals []float64, p float64) float64 {
 		if len(vals) == 0 {
@@ -188,9 +233,16 @@ func main() {
 	fmt.Printf("  429 RateLimit : %d\n", rateLimCount.Load())
 	fmt.Printf("  400 Guardrail : %d\n", blockedCount.Load())
 	fmt.Printf("  5xx / Timeout : %d\n", errCount.Load())
-	fmt.Printf("  Latency P50   : %.0f ms\n", pct(latencies, 0.50))
-	fmt.Printf("  Latency P95   : %.0f ms\n", pct(latencies, 0.95))
-	fmt.Printf("  Latency P99   : %.0f ms\n", pct(latencies, 0.99))
+	fmt.Printf("  Total P50     : %.0f ms\n", pct(latencies, 0.50))
+	fmt.Printf("  Total P95     : %.0f ms\n", pct(latencies, 0.95))
+	fmt.Printf("  Total P99     : %.0f ms\n", pct(latencies, 0.99))
+	if len(ttftAll) > 0 {
+		fmt.Printf("  SSE TTFT P50  : %.0f ms\n", pct(ttftAll, 0.50))
+		fmt.Printf("  SSE TTFT P99  : %.0f ms\n", pct(ttftAll, 0.99))
+		if len(missTTFT) > 0 {
+			fmt.Printf("  Miss TTFT P99 : %.0f ms (n=%d)\n", pct(missTTFT, 0.99), len(missTTFT))
+		}
+	}
 	if len(hitLatencies) > 0 {
 		fmt.Printf("  Cache Hit P99 : %.0f ms (n=%d)\n", pct(hitLatencies, 0.99), len(hitLatencies))
 		fmt.Printf("  LLM Miss P99  : %.0f ms (n=%d)\n", pct(missLatencies, 0.99), len(missLatencies))

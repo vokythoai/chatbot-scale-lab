@@ -13,7 +13,7 @@
 | **02** | [`stages/02-keda-http-scale-to-zero`](stages/02-keda-http-scale-to-zero) | Concurrency-driven autoscaling with scale-to-zero | KEDA HTTP Add-on (`HTTPScaledObject`) |
 | **03** | [`stages/03-decoupled-queue-ws`](stages/03-decoupled-queue-ws) | Decoupled SSE/WebSocket streaming & queue-based worker scaling | `ws-gateway` (`min=2`, PDB), Redis Streams, `rag-worker` (KEDA Streams Scaler + heartbeat idempotency lock) |
 | **04** | [`stages/04-vllm-prometheus-pause`](stages/04-vllm-prometheus-pause) | Inference queue/KV-cache scaling + node headroom pre-warming | KEDA Prometheus (`vllm:num_requests_waiting`, `kv_cache`) + Cron trigger + CPU Pause Pods (`PriorityClass: -10`) |
-| **05** | [`stages/05-production-guardrails`](stages/05-production-guardrails) | Edge guardrails, cost protection & 3-tier per-user memory/persona | Token-bucket rate limiting, Semantic Cache, PII/Injection filter, Circuit Breaker, HMAC identity auth, Valkey + Floci (DynamoDB/S3) + PostgreSQL `pgvector`, AI SLO alerts |
+| **05** | [`stages/05-production-guardrails`](stages/05-production-guardrails) | Edge guardrails, cost protection, HTTP SSE streaming & 3-tier per-user memory/persona | HTTP SSE (`text/event-stream`), Token-bucket rate limiting, Semantic Cache, PII/Injection filter, Circuit Breaker, HMAC identity auth, Valkey + Floci (DynamoDB/S3) + PostgreSQL `pgvector`, AI SLO alerts |
 
 ### Local `kind` Benchmark Snapshot (`loadgen`, 48 peak users)
 
@@ -23,7 +23,7 @@
 | **02** | `chatbot-api` `0/0 → 8/8` *(32 users)* | 223 (0) | 0 | 0 | 4,676 ms | 6,213 ms | 6,867 ms |
 | **03** | `ws-gateway` `2/2`, `rag-worker` `1 → 11/12` | 113 (0) | 0 | 0 | 14,220 ms | 15,425 ms | 15,664 ms |
 | **04** | `mock-vllm` `1 → 6/6`, Pause Pods `2/2` | 550 (0) | 0 | 2 | 3,134 ms | 6,066 ms | 6,330 ms |
-| **05** | `mock-vllm` `3/8` HA + PDB, `chatbot-api` `2/2` + PDB | 6,322 (6,130) | 860 | 0 | 1 ms | 13 ms | 1,263 ms *(Miss P99: 1,445 ms)* |
+| **05** | `mock-vllm` `3/8` HA + PDB, `chatbot-api` `2/2` (HTTP SSE) | 6,087 (5,895) | 822 | 0 | 1 ms | 5 ms | 1,729 ms *(SSE TTFT P99: 777 ms)* |
 
 ---
 

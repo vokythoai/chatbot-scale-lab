@@ -183,6 +183,8 @@ spec:
               value: "40"
             - name: ENABLE_GUARDRAILS
               value: "true"
+            - name: ENABLE_SSE_DEFAULT
+              value: "true"
             - name: TOKEN_BUCKET_CAPACITY
               value: "240"
             - name: TOKEN_BUCKET_REFILL

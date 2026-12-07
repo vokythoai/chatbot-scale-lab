@@ -97,15 +97,15 @@ test-memory:
 	curl -sS -X PUT http://localhost:8080/persona -H 'Content-Type: application/json' \
 		-H 'X-Authenticated-User: alice' -H "X-Auth-Signature: $$ALICE_SIG" \
 		-d '{"user_id":"alice","name":"Alice","role":"Staff SRE","tone":"ultra-concise","language":"vi","system_prompt":"Answer with K8s/KEDA production trade-offs."}' ; echo ""; \
-	echo "2) Turn 1 -> persists memory to Postgres pgvector + archives JSONL to Floci S3..."; \
-	curl -sS -X POST http://localhost:8080/chat -H 'Content-Type: application/json' \
+	echo "2) Turn 1 (HTTP SSE stream) -> persists memory to Postgres pgvector + archives JSONL to Floci S3..."; \
+	curl -sSN -X POST http://localhost:8080/chat -H 'Content-Type: application/json' \
 		-H 'X-Authenticated-User: alice' -H "X-Auth-Signature: $$ALICE_SIG" \
-		-d '{"user_id":"alice","session_id":"demo-1","prompt":"How does KEDA scale vLLM with pgvector memory?"}' ; echo ""; \
+		-d '{"user_id":"alice","session_id":"demo-1","max_tokens":10,"prompt":"How does KEDA scale vLLM with pgvector memory?"}' ; echo ""; \
 	sleep 1; \
-	echo "3) Turn 2 (new question) -> recalls saved long-term memory from pgvector..."; \
-	curl -sS -X POST http://localhost:8080/chat -H 'Content-Type: application/json' \
+	echo "3) Turn 2 (HTTP SSE stream) -> recalls saved long-term memory from pgvector..."; \
+	curl -sSN -X POST http://localhost:8080/chat -H 'Content-Type: application/json' \
 		-H 'X-Authenticated-User: alice' -H "X-Auth-Signature: $$ALICE_SIG" \
-		-d '{"user_id":"alice","session_id":"demo-1","prompt":"Remind me how KEDA scales vLLM?"}' ; echo ""; \
+		-d '{"user_id":"alice","session_id":"demo-1","max_tokens":10,"prompt":"Remind me how KEDA scales vLLM?"}' ; echo ""; \
 	echo "4) Check Prometheus metrics for memory recalls, persona updates, and Floci S3 archives:"; \
 	curl -sS 'http://localhost:9090/api/v1/query?query=chatbot_s3_archives_total' | head -c 300 ; echo ""
 

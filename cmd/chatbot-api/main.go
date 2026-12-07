@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -24,6 +26,7 @@ type apiRequest struct {
 	Prompt         string `json:"prompt"`
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
 	MaxTokens      int    `json:"max_tokens,omitempty"`
+	Stream         *bool  `json:"stream,omitempty"`
 }
 
 type apiResponse struct {
@@ -44,6 +47,7 @@ type chatServer struct {
 	maxInflight      int
 	enableGuardrails bool
 	enableMemory     bool
+	enableSSEDefault bool
 	ready            *atomic.Bool
 	sem              chan struct{}
 	limiter          *guardrails.TokenBucketLimiter
@@ -55,6 +59,7 @@ type chatServer struct {
 	reg             *prom.Registry
 	gInflight       *prom.Gauge
 	gLatency        *prom.Gauge
+	gTTFT           *prom.Gauge
 	gCPU            *prom.Gauge
 	cTotal          *prom.Counter
 	cCacheHit       *prom.Counter
@@ -80,6 +85,7 @@ func newChatServer() *chatServer {
 	maxInflight := servicekit.EnvInt("MAX_INFLIGHT", 6)
 	enableGuardrails := servicekit.EnvBool("ENABLE_GUARDRAILS", false)
 	enableMemory := servicekit.EnvBool("ENABLE_MEMORY", false)
+	enableSSEDefault := servicekit.EnvBool("ENABLE_SSE_DEFAULT", false)
 	tokenCapacity := float64(servicekit.EnvInt("TOKEN_BUCKET_CAPACITY", 200))
 	tokenRefill := float64(servicekit.EnvInt("TOKEN_BUCKET_REFILL", 30))
 
@@ -99,15 +105,17 @@ func newChatServer() *chatServer {
 		maxInflight:      maxInflight,
 		enableGuardrails: enableGuardrails,
 		enableMemory:     enableMemory,
+		enableSSEDefault: enableSSEDefault,
 		ready:            ready,
 		sem:              make(chan struct{}, maxInflight),
 		limiter:          guardrails.NewTokenBucketLimiter(tokenCapacity, tokenRefill).WithRedis(rdb),
 		cache:            guardrails.NewSemanticCache(5 * time.Minute).WithRedis(rdb),
 		idem:             guardrails.NewIdempotencyGuard(5 * time.Minute).WithRedis(rdb),
-		httpClient:       &http.Client{Timeout: 20 * time.Second},
+		httpClient:       &http.Client{Timeout: 25 * time.Second},
 		reg:              reg,
 		gInflight:        reg.RegisterGauge(prom.NewGauge("chatbot_inflight_requests", "Current in-flight HTTP chat requests")),
-		gLatency:         reg.RegisterGauge(prom.NewGauge("chatbot_last_latency_ms", "Rolling latency in milliseconds")),
+		gLatency:         reg.RegisterGauge(prom.NewGauge("chatbot_last_latency_ms", "Rolling total latency in milliseconds")),
+		gTTFT:            reg.RegisterGauge(prom.NewGauge("chatbot_last_ttft_ms", "Rolling Time-To-First-Token in milliseconds (SSE)")),
 		gCPU:             reg.RegisterGauge(prom.NewGauge("chatbot_cpu_simulated_ratio", "Simulated CPU usage (I/O bound stays low ~10%)")),
 		cTotal:           reg.RegisterCounter(prom.NewCounter("chatbot_requests_total", "Total chat API requests")),
 		cCacheHit:        reg.RegisterCounter(prom.NewCounter("chatbot_semantic_cache_hits_total", "Total semantic cache hits")),
@@ -307,17 +315,36 @@ func (s *chatServer) handleChat(w http.ResponseWriter, r *http.Request) {
 		cacheScope = memory.CacheScope(identity, persona)
 	}
 
+	wantStream := s.enableSSEDefault || strings.Contains(r.Header.Get("Accept"), "text/event-stream")
+	if req.Stream != nil {
+		wantStream = *req.Stream
+	}
+
 	claimedIdem := false
 	if s.enableGuardrails {
 		if cached, ok := s.cache.Get(cacheScope, req.Prompt); ok {
 			s.cCacheHit.Inc()
+			latMs := float64(time.Since(start).Milliseconds())
+			s.gLatency.Set(latMs)
+			s.gTTFT.Set(latMs)
+			if wantStream {
+				s.writeSSESingle(w, map[string]any{
+					"pod":             s.podName,
+					"delta":           cached,
+					"cache_hit":       true,
+					"pii_redacted":    piiRedacted,
+					"persona_version": persona.Version,
+					"latency_ms":      latMs,
+				})
+				return
+			}
 			s.writeSuccess(w, apiResponse{
 				Pod:            s.podName,
 				Reply:          cached,
 				CacheHit:       true,
 				PIIRedacted:    piiRedacted,
 				PersonaVersion: persona.Version,
-				LatencyMs:      float64(time.Since(start).Milliseconds()),
+				LatencyMs:      latMs,
 			})
 			return
 		}
@@ -371,20 +398,11 @@ func (s *chatServer) handleChat(w http.ResponseWriter, r *http.Request) {
 
 	s.gCPU.Set(0.11 + (s.gInflight.Value()/float64(s.maxInflight))*0.04)
 
-	reply, fallbackUsed, ok := s.callUpstreamLLM(r, identity, llmPrompt, req.MaxTokens)
-	if !ok {
-		releaseIdem()
-		s.cTimeout.Inc()
-		servicekit.WriteJSONError(w, http.StatusBadGateway, `{"error":"upstream llm unavailable"}`)
-		return
-	}
-	if fallbackUsed {
-		releaseIdem()
-	} else {
+	persistTurn := func(reply string) {
 		if s.enableGuardrails && reply != "" {
 			s.cache.Set(cacheScope, req.Prompt, reply)
 		}
-		if useMemory {
+		if useMemory && reply != "" {
 			sess := req.SessionID
 			if sess == "" {
 				sess = "default"
@@ -400,6 +418,42 @@ func (s *chatServer) handleChat(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if wantStream {
+		reply, fallbackUsed, completed, ok := s.streamUpstreamLLM(w, r, start, identity, llmPrompt, req.MaxTokens, map[string]any{
+			"pod":               s.podName,
+			"cache_hit":         false,
+			"pii_redacted":      piiRedacted,
+			"persona_version":   persona.Version,
+			"memories_recalled": recalledCount,
+		})
+		if !ok {
+			releaseIdem()
+			s.cTimeout.Inc()
+			servicekit.WriteJSONError(w, http.StatusBadGateway, `{"error":"upstream llm unavailable"}`)
+			return
+		}
+		if fallbackUsed || !completed {
+			releaseIdem()
+		} else {
+			persistTurn(reply)
+		}
+		s.gLatency.Set(float64(time.Since(start).Milliseconds()))
+		return
+	}
+
+	reply, fallbackUsed, ok := s.callUpstreamLLM(r, identity, llmPrompt, req.MaxTokens)
+	if !ok {
+		releaseIdem()
+		s.cTimeout.Inc()
+		servicekit.WriteJSONError(w, http.StatusBadGateway, `{"error":"upstream llm unavailable"}`)
+		return
+	}
+	if fallbackUsed {
+		releaseIdem()
+	} else {
+		persistTurn(reply)
+	}
+
 	latMs := float64(time.Since(start).Milliseconds())
 	s.gLatency.Set(latMs)
 	s.writeSuccess(w, apiResponse{
@@ -411,6 +465,122 @@ func (s *chatServer) handleChat(w http.ResponseWriter, r *http.Request) {
 		MemoriesRecalled: recalledCount,
 		LatencyMs:        latMs,
 	})
+}
+
+func setSSEHeaders(w http.ResponseWriter) http.Flusher {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	flusher, _ := w.(http.Flusher)
+	return flusher
+}
+
+func (s *chatServer) writeSSESingle(w http.ResponseWriter, payload map[string]any) {
+	flusher := setSSEHeaders(w)
+	raw, _ := json.Marshal(payload)
+	fmt.Fprintf(w, "data: %s\n\n", raw)
+	fmt.Fprint(w, "data: [DONE]\n\n")
+	if flusher != nil {
+		flusher.Flush()
+	}
+}
+
+func (s *chatServer) streamUpstreamLLM(
+	w http.ResponseWriter,
+	r *http.Request,
+	start time.Time,
+	identity, prompt string,
+	maxTokens int,
+	meta map[string]any,
+) (reply string, fallbackUsed bool, completed bool, ok bool) {
+	payload, _ := json.Marshal(map[string]any{
+		"prompt":     prompt,
+		"max_tokens": maxTokens,
+		"stream":     true,
+		"user_id":    identity,
+	})
+	upReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, s.llmURL, bytes.NewReader(payload))
+	if err != nil {
+		return "", false, false, false
+	}
+	upReq.Header.Set("Content-Type", "application/json")
+
+	upResp, err := s.httpClient.Do(upReq)
+	if err != nil || upResp.StatusCode >= 400 {
+		if upResp != nil {
+			_ = upResp.Body.Close()
+		}
+		if s.enableGuardrails {
+			s.cFallback.Inc()
+			msg := "[Fallback Model] Primary LLM temporarily saturated; served degraded response safely."
+			fb := make(map[string]any, len(meta)+2)
+			for k, v := range meta {
+				fb[k] = v
+			}
+			fb["fallback_used"] = true
+			fb["delta"] = msg
+			s.writeSSESingle(w, fb)
+			return msg, true, true, true
+		}
+		return "", false, false, false
+	}
+	defer upResp.Body.Close()
+
+	flusher := setSSEHeaders(w)
+	if metaRaw, err := json.Marshal(meta); err == nil {
+		fmt.Fprintf(w, "event: meta\ndata: %s\n\n", metaRaw)
+		if flusher != nil {
+			flusher.Flush()
+		}
+	}
+
+	scanner := bufio.NewScanner(upResp.Body)
+	scanner.Buffer(make([]byte, 0, 64*1024), 512*1024)
+	var collected strings.Builder
+	firstToken := false
+	sawDone := false
+
+	for scanner.Scan() {
+		line := scanner.Text()
+		if !strings.HasPrefix(line, "data: ") {
+			continue
+		}
+		data := strings.TrimPrefix(line, "data: ")
+		if data == "[DONE]" {
+			sawDone = true
+			fmt.Fprint(w, "data: [DONE]\n\n")
+			if flusher != nil {
+				flusher.Flush()
+			}
+			break
+		}
+		if !firstToken {
+			firstToken = true
+			s.gTTFT.Set(float64(time.Since(start).Milliseconds()))
+		}
+		var chunk struct {
+			Delta string `json:"delta"`
+		}
+		if json.Unmarshal([]byte(data), &chunk) == nil && chunk.Delta != "" {
+			collected.WriteString(chunk.Delta)
+		}
+		fmt.Fprintf(w, "data: %s\n\n", data)
+		if flusher != nil {
+			flusher.Flush()
+		}
+	}
+
+	if err := scanner.Err(); err != nil || !sawDone || r.Context().Err() != nil {
+		if !sawDone {
+			fmt.Fprint(w, "data: {\"error\":\"truncated upstream stream\"}\n\ndata: [DONE]\n\n")
+			if flusher != nil {
+				flusher.Flush()
+			}
+		}
+		return strings.TrimSpace(collected.String()), false, false, true
+	}
+	return strings.TrimSpace(collected.String()), false, true, true
 }
 
 func (s *chatServer) callUpstreamLLM(r *http.Request, identity, prompt string, maxTokens int) (string, bool, bool) {
@@ -462,8 +632,8 @@ func main() {
 		Handler:           app.routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	log.Printf("[chatbot-api] pod=%s listening on :%s (llm=%s, maxInflight=%d, guardrails=%v, memory=%v, auth=%v)",
-		app.podName, port, app.llmURL, app.maxInflight, app.enableGuardrails, app.enableMemory, app.authSecret != "")
+	log.Printf("[chatbot-api] pod=%s listening on :%s (llm=%s, maxInflight=%d, guardrails=%v, memory=%v, sse=%v, auth=%v)",
+		app.podName, port, app.llmURL, app.maxInflight, app.enableGuardrails, app.enableMemory, app.enableSSEDefault, app.authSecret != "")
 	servicekit.ServeWithGracefulShutdown(srv, app.ready, "chatbot-api", 25*time.Second, func() {
 		if app.mem != nil {
 			app.mem.Close()
