@@ -27,6 +27,7 @@ func main() {
 	duration := flag.Duration("duration", 55*time.Second, "Total test duration")
 	think := flag.Duration("think", 250*time.Millisecond, "Pause between consecutive prompts per simulated user")
 	repeatRatio := flag.Float64("repeat", 0.35, "Fraction of repeated prompts (tests semantic cache in Stage 5)")
+	unique := flag.Bool("unique", false, "Append a per-run, per-request suffix to every prompt so no request can hit the semantic cache")
 	authSecret := flag.String("auth-secret", os.Getenv("MEMORY_AUTH_SECRET"), "Optional HMAC-SHA256 secret to sign X-Authenticated-User (required by Stage 5)")
 	flag.Parse()
 
@@ -100,6 +101,9 @@ func main() {
 				p := prompts[0]
 				if float64(i%10)/10.0 >= *repeatRatio {
 					p = prompts[(id+i)%len(prompts)]
+				}
+				if *unique {
+					p = fmt.Sprintf("%s (run %d, %s, #%d)", p, startTime.Unix(), userID, i)
 				}
 				i++
 
