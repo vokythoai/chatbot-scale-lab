@@ -54,7 +54,8 @@ func main() {
 	reg := prom.NewRegistry(map[string]string{"pod": podName, "service": "rag-worker"})
 	gActiveJobs := reg.RegisterGauge(prom.NewGauge("rag_worker_active_jobs", "Currently executing RAG/Agent jobs"))
 	cProcessed := reg.RegisterCounter(prom.NewCounter("rag_worker_processed_total", "Total completed jobs"))
-	cFailed := reg.RegisterCounter(prom.NewCounter("rag_worker_failed_total", "Total failed jobs left for retry"))
+	cFailed := reg.RegisterCounter(prom.NewCounter("rag_worker_failed_total", "Total failed job attempts, each retried by claimOrphans"))
+	cGaveUp := reg.RegisterCounter(prom.NewCounter("rag_worker_gave_up_total", "Jobs answered with an error after maxDeliveries attempts or past their deadline"))
 	cExpired := reg.RegisterCounter(prom.NewCounter("rag_worker_expired_total", "Abandoned jobs skipped past deadline"))
 	cDeduped := reg.RegisterCounter(prom.NewCounter("rag_worker_idempotency_skips_total", "Duplicate jobs skipped via idempotency key"))
 
@@ -133,12 +134,12 @@ func main() {
 			<-slots
 		}
 	}
-	dispatch := func(msg redis.XMessage, reclaimed bool) {
+	dispatch := func(msg redis.XMessage, deliveries int64) {
 		jobsWG.Add(1)
 		go func() {
 			defer jobsWG.Done()
 			defer release(1)
-			processJob(context.Background(), rdb, httpClient, llmURL, streamName, groupName, podName, ragDelayMs, msg, reclaimed, gActiveJobs, cProcessed, cFailed, cExpired, cDeduped)
+			processJob(context.Background(), rdb, httpClient, llmURL, streamName, groupName, podName, ragDelayMs, msg, deliveries, gActiveJobs, cProcessed, cFailed, cGaveUp, cExpired, cDeduped)
 		}()
 	}
 
@@ -165,8 +166,8 @@ func main() {
 		free := 1 + acquireFree(concurrency-1)
 		if time.Now().After(nextRecovery) {
 			nextRecovery = time.Now().Add(5 * time.Second)
-			for _, msg := range claimOrphans(ctx, rdb, streamName, groupName, podName, min(free, 5)) {
-				dispatch(msg, true)
+			for _, job := range claimOrphans(ctx, rdb, streamName, groupName, podName, min(free, 5)) {
+				dispatch(job.msg, job.deliveries)
 				free--
 			}
 			if free == 0 {
@@ -197,7 +198,7 @@ func main() {
 		started := 0
 		for _, s := range streams {
 			for _, msg := range s.Messages {
-				dispatch(msg, false)
+				dispatch(msg, 1)
 				started++
 			}
 		}
@@ -223,10 +224,16 @@ func main() {
 	log.Printf("[rag-worker] pod=%s shut down cleanly", podName)
 }
 
-// claimOrphans recovers up to limit jobs left in the PEL by a crashed worker. It inspects idle
-// entries with XPendingExt first and skips jobs whose idempotency lock is still heartbeated
-// WITHOUT calling XClaim, so a slow healthy job keeps its idle clock and its PEL owner.
-func claimOrphans(ctx context.Context, rdb *redis.Client, streamName, groupName, podName string, limit int) []redis.XMessage {
+// claimedJob is an orphaned job taken over by this worker, with its delivery count including this attempt.
+type claimedJob struct {
+	msg        redis.XMessage
+	deliveries int64
+}
+
+// claimOrphans recovers up to limit jobs left in the PEL by a crashed worker or a failed attempt.
+// It inspects idle entries with XPendingExt first and skips jobs whose idempotency lock is still
+// heartbeated WITHOUT calling XClaim, so a slow healthy job keeps its idle clock and its PEL owner.
+func claimOrphans(ctx context.Context, rdb *redis.Client, streamName, groupName, podName string, limit int) []claimedJob {
 	pending, err := rdb.XPendingExt(ctx, &redis.XPendingExtArgs{
 		Stream: streamName,
 		Group:  groupName,
@@ -242,6 +249,7 @@ func claimOrphans(ctx context.Context, rdb *redis.Client, streamName, groupName,
 		return nil
 	}
 	var claimIDs []string
+	delivered := make(map[string]int64, limit)
 	for _, p := range pending {
 		if len(claimIDs) >= limit {
 			break
@@ -256,6 +264,7 @@ func claimOrphans(ctx context.Context, rdb *redis.Client, streamName, groupName,
 			}
 		}
 		claimIDs = append(claimIDs, p.ID)
+		delivered[p.ID] = p.RetryCount
 	}
 	if len(claimIDs) == 0 {
 		return nil
@@ -270,8 +279,17 @@ func claimOrphans(ctx context.Context, rdb *redis.Client, streamName, groupName,
 	if err != nil {
 		return nil
 	}
-	return msgs
+	jobs := make([]claimedJob, len(msgs))
+	for i, m := range msgs {
+		// XClaim counts as one more delivery.
+		jobs[i] = claimedJob{msg: m, deliveries: delivered[m.ID] + 1}
+	}
+	return jobs
 }
+
+// maxDeliveries is how many attempts a job gets before the client is told it failed.
+const maxDeliveries = 3
+
 func processJob(
 	ctx context.Context,
 	rdb *redis.Client,
@@ -279,9 +297,9 @@ func processJob(
 	llmURL, streamName, groupName, podName string,
 	ragDelayMs int,
 	msg redis.XMessage,
-	reclaimed bool,
+	deliveries int64,
 	gActive *prom.Gauge,
-	cProcessed, cFailed, cExpired, cDeduped *prom.Counter,
+	cProcessed, cFailed, cGaveUp, cExpired, cDeduped *prom.Counter,
 ) {
 	gActive.Add(1)
 	defer gActive.Add(-1)
@@ -290,23 +308,43 @@ func processJob(
 	prompt, _ := msg.Values["prompt"].(string)
 	idemKey, _ := msg.Values["idempotency_key"].(string)
 	respChan := "chat:resp:" + jobID
+	var deadlineMs int64
+	if dlRaw, ok := msg.Values["deadline_unix_ms"].(string); ok {
+		deadlineMs, _ = strconv.ParseInt(dlRaw, 10, 64)
+	}
+	pastDeadline := func() bool { return deadlineMs > 0 && time.Now().UnixMilli() > deadlineMs }
 
-	// A reclaimed job may already have streamed part of its answer from the worker that died.
+	// A retried job may already have streamed part of its answer in an earlier attempt.
 	// Tell the gateway to discard it before this attempt sends anything, so the client never
 	// sees the start of the answer twice.
 	announceRetry := func() {
-		if reclaimed {
+		if deliveries > 1 {
 			_ = rdb.Publish(ctx, respChan, fmt.Sprintf(`{"pod":%q,"reset":true}`, podName)).Err()
 		}
 	}
 
-	// Skip abandoned jobs whose client already timed out
-	if dlRaw, ok := msg.Values["deadline_unix_ms"].(string); ok {
-		if dl, err := strconv.ParseInt(dlRaw, 10, 64); err == nil && dl > 0 && time.Now().UnixMilli() > dl {
-			cExpired.Inc()
-			_ = rdb.XAck(ctx, streamName, groupName, msg.ID).Err()
+	// fail handles a retryable failure. The job normally stays in the PEL WITHOUT telling the
+	// client anything: once its lock lapses, claimOrphans hands it to a worker that resets the
+	// stream and answers from the first token. Only the last attempt, or one past the client's
+	// deadline, ends the client stream with an error and acknowledges the job.
+	fail := func(reason string) {
+		cFailed.Inc()
+		if deliveries < maxDeliveries && !pastDeadline() {
+			log.Printf("[rag-worker] job=%s attempt %d failed (%s); left for retry", jobID, deliveries, reason)
 			return
 		}
+		cGaveUp.Inc()
+		log.Printf("[rag-worker] job=%s attempt %d failed (%s); giving up", jobID, deliveries, reason)
+		_ = rdb.Publish(ctx, respChan, fmt.Sprintf(`{"error":%q,"attempts":%d}`, reason, deliveries)).Err()
+		_ = rdb.Publish(ctx, respChan, "[DONE]").Err()
+		_ = rdb.XAck(ctx, streamName, groupName, msg.ID).Err()
+	}
+
+	// Skip abandoned jobs whose client already timed out
+	if pastDeadline() {
+		cExpired.Inc()
+		_ = rdb.XAck(ctx, streamName, groupName, msg.ID).Err()
+		return
 	}
 
 	maxTokens := 32
@@ -377,7 +415,7 @@ func processJob(
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, llmURL, bytes.NewReader(body))
 	if err != nil {
-		cFailed.Inc()
+		fail("bad llm request")
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
@@ -387,10 +425,7 @@ func processJob(
 		if resp != nil {
 			_ = resp.Body.Close()
 		}
-		cFailed.Inc()
-		_ = rdb.Publish(ctx, respChan, `{"error":"llm call failed"}`).Err()
-		_ = rdb.Publish(ctx, respChan, "[DONE]").Err()
-		// Do NOT XAck on upstream failure -> stays in PEL for XPendingExt/XClaim retry!
+		fail("llm call failed")
 		return
 	}
 	defer resp.Body.Close()
@@ -398,6 +433,7 @@ func processJob(
 	scanner := bufio.NewScanner(resp.Body)
 	scanner.Buffer(make([]byte, 0, 64*1024), 512*1024)
 	var collected strings.Builder
+	sawDone := false
 	for scanner.Scan() {
 		line := scanner.Text()
 		if !strings.HasPrefix(line, "data: ") {
@@ -405,6 +441,7 @@ func processJob(
 		}
 		data := strings.TrimPrefix(line, "data: ")
 		if data == "[DONE]" {
+			sawDone = true
 			break
 		}
 		var chunk struct {
@@ -415,10 +452,8 @@ func processJob(
 		}
 		_ = rdb.Publish(ctx, respChan, data).Err()
 	}
-	if err := scanner.Err(); err != nil {
-		cFailed.Inc()
-		_ = rdb.Publish(ctx, respChan, `{"error":"truncated llm stream"}`).Err()
-		_ = rdb.Publish(ctx, respChan, "[DONE]").Err()
+	if scanner.Err() != nil || !sawDone {
+		fail("truncated llm stream")
 		return
 	}
 
