@@ -75,7 +75,7 @@ Run through Stages 01 to 05 and watch pods scale live (`kubectl -n chatbot-lab g
 
 ```bash
 make stage-1 && make load-test
-make stage-2 && make load-test-stage-2
+make stage-2 && make load-test
 make stage-3 && make load-test
 make stage-4 && make load-test
 make stage-5 && make test-memory && make load-test-stage-5
@@ -161,17 +161,17 @@ Measured locally on `kind` using `cmd/loadgen` (48 peak concurrent users, 25s ra
 
 ## 3D Visualizer
 
-The Babylon.js Obsidian Liquid Glass visualizer lives in [`visualizer-3d`](visualizer-3d) (design spec in [`visualizer-3d/style.md`](visualizer-3d/style.md)):
+The Babylon.js visualizer in [`visualizer-3d`](visualizer-3d) draws each stage as an isometric system-design diagram: every block is a Kubernetes object from the stage manifests, solid lines are request paths labelled with their protocol, and dashed lines are metric and scaling signals. Design system: [`visualizer-3d/DESIGN.md`](visualizer-3d/DESIGN.md).
 
-- Press `1` to `5` to switch stages, click any node to inspect, or scroll to zoom across Macro, Meso, and Micro tiers.
-- Press `H` for Clean mode and click **Export PNG** for 2x screenshots.
-- Embed any stage in docs or blog posts with query parameters:
+- Simulation mode models replicas, busy slots and queues from the manifests and never shows latency or cost figures; **Live** mode reads the real values from `telemetry-bridge`.
+- Press `1` to `5` to switch stages, click a block (or pick it from **Components**) to inspect it, and press `H` for Clean mode. **Export PNG** saves a 1600×900 image of the diagram.
+- Embed any stage in docs or blog posts with query parameters (`theme=dark` for the dark theme):
 
 ```text
 https://vokythoai.github.io/chatbot-scale-lab/?stage=5&clean=1&fps=60
 ```
 
-Embedded iframes also accept `postMessage({ type: 'viz-pause' | 'viz-resume' })` so host pages can pause rendering when scrolled offscreen.
+Embedded iframes also accept `postMessage({ type: 'viz-pause' | 'viz-resume' })` so host pages can pause rendering when scrolled offscreen, and `postMessage({ type: 'viz-theme', theme: 'light' | 'dark' })` to follow the host page's theme.
 
 ## Repository Layout
 
@@ -186,7 +186,7 @@ Embedded iframes also accept `postMessage({ type: 'viz-pause' | 'viz-resume' })`
 | `internal/guardrails` | Token-bucket rate limiter, normalized prompt cache, PII redactor, prompt-injection filter, idempotency |
 | `internal/memory` | 3-tier memory manager (Valkey monotonic cache, Floci DynamoDB/S3, PostgreSQL `pgvector`, self-healing reconnect loop) |
 | `stages/00..05` | Kubernetes and KEDA manifests for shared infra and Stages 01 through 05 |
-| `visualizer-3d` | Babylon.js Obsidian Liquid Glass 3D architecture visualizer |
+| `visualizer-3d` | Babylon.js isometric system-design visualizer (simulation and live cluster modes) |
 
 ## License
 

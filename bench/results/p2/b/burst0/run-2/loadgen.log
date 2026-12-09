@@ -1,0 +1,17 @@
+🚀 Chatbot LoadGen -> http://localhost:8080/chat (Host="chat.local") | peak_users=48 | ramp=0s | duration=30s
+  [t= 5s] active_users=48 | ok=24 (cache=0) | 429=0 | 400=0 | err=0
+  [t=10s] active_users=48 | ok=55 (cache=0) | 429=0 | 400=0 | err=0
+  [t=15s] active_users=48 | ok=85 (cache=0) | 429=0 | 400=0 | err=0
+  [t=20s] active_users=48 | ok=145 (cache=0) | 429=0 | 400=0 | err=0
+  [t=25s] active_users=48 | ok=231 (cache=0) | 429=0 | 400=0 | err=0
+  [t=30s] active_users= 1 | ok=332 (cache=0) | 429=0 | 400=0 | err=0
+
+========== LOAD TEST SUMMARY ==========
+  200 OK        : 332 (semantic cache hits: 0)
+  429 RateLimit : 0
+  400 Guardrail : 0
+  5xx / Timeout : 0
+  Total P50     : 2239 ms
+  Total P95     : 7806 ms
+  Total P99     : 8283 ms
+=======================================

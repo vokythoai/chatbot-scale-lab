@@ -1,0 +1,175 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: chatbot-entry
+  namespace: chatbot-lab
+spec:
+  ports:
+  - nodePort: 30080
+    port: 8080
+    targetPort: 8080
+  selector:
+    app: chatbot-api
+  type: NodePort
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-vllm
+  namespace: chatbot-lab
+spec:
+  ports:
+  - port: 8000
+    targetPort: 8000
+  selector:
+    app: mock-vllm
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chatbot-api
+  namespace: chatbot-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chatbot-api
+  template:
+    metadata:
+      annotations:
+        prometheus.io/port: "8080"
+        prometheus.io/scrape: "true"
+      labels:
+        app: chatbot-api
+    spec:
+      containers:
+      - env:
+        - name: LLM_ENDPOINT
+          value: http://mock-vllm:8000/v1/chat/completions
+        - name: MAX_INFLIGHT
+          value: "8"
+        - name: RAG_LOOKUP_MS
+          value: "180"
+        - name: ENABLE_GUARDRAILS
+          value: "false"
+        image: keda-lab/chatbot-api:latest
+        imagePullPolicy: IfNotPresent
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sh
+              - -c
+              - sleep 5
+        name: chatbot-api
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 3
+        resources:
+          limits:
+            cpu: 500m
+            memory: 256Mi
+          requests:
+            cpu: 200m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      terminationGracePeriodSeconds: 40
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-vllm
+  namespace: chatbot-lab
+spec:
+  replicas: 8
+  selector:
+    matchLabels:
+      app: mock-vllm
+  template:
+    metadata:
+      annotations:
+        prometheus.io/port: "8000"
+        prometheus.io/scrape: "true"
+      labels:
+        app: mock-vllm
+    spec:
+      containers:
+      - env:
+        - name: MAX_CONCURRENT_BATCH
+          value: "6"
+        - name: BASE_TTFT_MS
+          value: "250"
+        - name: TOKEN_INTERVAL_MS
+          value: "25"
+        - name: MODEL_LOAD_DELAY_SEC
+          value: "5"
+        image: keda-lab/mock-vllm:latest
+        imagePullPolicy: IfNotPresent
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sh
+              - -c
+              - sleep 5
+        name: mock-vllm
+        ports:
+        - containerPort: 8000
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8000
+          periodSeconds: 3
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 200m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        startupProbe:
+          failureThreshold: 15
+          httpGet:
+            path: /healthz
+            port: 8000
+          periodSeconds: 2
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      terminationGracePeriodSeconds: 45
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: chatbot-api-naive-hpa
+  namespace: chatbot-lab
+spec:
+  maxReplicas: 8
+  metrics:
+  - resource:
+      name: cpu
+      target:
+        averageUtilization: 5
+        type: Utilization
+    type: Resource
+  minReplicas: 1
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: chatbot-api

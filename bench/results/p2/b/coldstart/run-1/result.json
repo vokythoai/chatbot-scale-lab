@@ -1,0 +1,87 @@
+{
+  "exp": "p2",
+  "variant": "b",
+  "profile": "coldstart",
+  "run": "1",
+  "loadStartMs": 1796797674475,
+  "loadEndMs": 1796797987374,
+  "tailEndMs": 1796797987918,
+  "coldstart": {
+    "requests": [
+      {
+        "i": 1,
+        "startMs": 1796797674475,
+        "endMs": 1796797677732,
+        "status": 200,
+        "ms": 3214
+      },
+      {
+        "i": 2,
+        "startMs": 1796797759689,
+        "endMs": 1796797761802,
+        "status": 200,
+        "ms": 2072
+      },
+      {
+        "i": 3,
+        "startMs": 1796797835312,
+        "endMs": 1796797838024,
+        "status": 200,
+        "ms": 2688
+      },
+      {
+        "i": 4,
+        "startMs": 1796797909270,
+        "endMs": 1796797912258,
+        "status": 200,
+        "ms": 2946
+      },
+      {
+        "i": 5,
+        "startMs": 1796797984630,
+        "endMs": 1796797987374,
+        "status": 200,
+        "ms": 2701
+      }
+    ],
+    "medianMs": 2701
+  },
+  "deployments": {
+    "chatbot-api": {
+      "maxReady": 1,
+      "timeToMaxSec": 2.453,
+      "podSecondsLoad": 262.15899999999993,
+      "podSecondsTail": 0
+    },
+    "floci": {
+      "maxReady": 1,
+      "timeToMaxSec": 0.42,
+      "podSecondsLoad": 312.89899999999994,
+      "podSecondsTail": 0.544
+    },
+    "mock-vllm": {
+      "maxReady": 8,
+      "timeToMaxSec": 0.42,
+      "podSecondsLoad": 2503.1919999999996,
+      "podSecondsTail": 4.352
+    },
+    "postgres": {
+      "maxReady": 1,
+      "timeToMaxSec": 0.42,
+      "podSecondsLoad": 312.89899999999994,
+      "podSecondsTail": 0.544
+    },
+    "prometheus": {
+      "maxReady": 1,
+      "timeToMaxSec": 0.42,
+      "podSecondsLoad": 312.89899999999994,
+      "podSecondsTail": 0.544
+    },
+    "redis": {
+      "maxReady": 1,
+      "timeToMaxSec": 0.42,
+      "podSecondsLoad": 312.89899999999994,
+      "podSecondsTail": 0.544
+    }
+  }
+}

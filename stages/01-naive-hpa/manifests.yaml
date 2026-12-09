@@ -5,7 +5,7 @@ metadata:
   name: mock-vllm
   namespace: chatbot-lab
 spec:
-  replicas: 1
+  replicas: 8 # fixed "ample backend": 8 x 6 batch slots >= 48 users
   selector:
     matchLabels:
       app: mock-vllm
@@ -27,6 +27,12 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            failureThreshold: 15
+            periodSeconds: 2
           readinessProbe:
             httpGet:
               path: /healthz
@@ -42,16 +48,20 @@ spec:
               drop: ["ALL"]
           env:
             - name: MAX_CONCURRENT_BATCH
-              value: "4"
+              value: "6"
             - name: BASE_TTFT_MS
-              value: "450"
+              value: "250"
+            - name: TOKEN_INTERVAL_MS
+              value: "25"
+            - name: MODEL_LOAD_DELAY_SEC
+              value: "5"
           resources:
             requests:
-              cpu: "100m"
-              memory: "128Mi"
-            limits:
-              cpu: "400m"
+              cpu: "200m"
               memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
 ---
 apiVersion: v1
 kind: Service
@@ -110,7 +120,9 @@ spec:
             - name: LLM_ENDPOINT
               value: "http://mock-vllm:8000/v1/chat/completions"
             - name: MAX_INFLIGHT
-              value: "6"
+              value: "8"
+            - name: RAG_LOOKUP_MS
+              value: "180"
             - name: ENABLE_GUARDRAILS
               value: "false"
           resources:

@@ -4,7 +4,8 @@ SERVICES := mock-vllm chatbot-api ws-gateway rag-worker
 
 .PHONY: help cluster-up cluster-down install-keda build-images \
         infra stage-1 stage-2 stage-3 stage-4 stage-5 clean-stage \
-        load-test load-test-stage-2 load-test-stage-5 load-test-burst test-memory telemetry-bridge visualizer
+        load-test load-test-stage-5 load-test-burst test-memory telemetry-bridge visualizer \
+        bench-p1 bench-p2 bench-sum
 
 help:
 	@echo "=== chatbot-scale-lab ==="
@@ -18,7 +19,9 @@ help:
 	@echo "  make stage-4           Deploy Stage 04: Mock vLLM + KEDA Prometheus + Cron + Pause Pods"
 	@echo "  make stage-5           Deploy Stage 05: Production Guardrails (Redis Rate Limit, Semantic Cache, PII)"
 	@echo "  make load-test         Run gradual ramp-up load test (1 -> 48 users over 25s, total 55s)"
-	@echo "  make load-test-stage-2 Run ramp-up load test with Host: chat.local for Stage 02 HTTP Interceptor"
+	@echo "  make bench-p1          Run the Part 1 A/B matrix (CPU HPA 50% / 5% / fixed 6) into bench/results/p1"
+	@echo "  make bench-p2          Run the Part 2 A/B matrix (CPU HPA vs KEDA HTTP, cold start, burst) into bench/results/p2"
+	@echo "  make bench-sum EXP=p1  Print the markdown result tables for one experiment"
 	@echo "  make load-test-stage-5 Run ramp-up load test with HMAC-signed identities for Stage 05 Memory/Guardrails"
 	@echo "  make load-test-burst   Run instant burst shock test (60 users at t=0s)"
 	@echo "  make test-memory       Demo Stage 05 Persona (Floci DynamoDB), pgvector Memory & S3 Cold Archive"
@@ -79,9 +82,6 @@ stage-5: clean-stage
 load-test:
 	go run ./cmd/loadgen -url http://localhost:8080/chat -users 48 -ramp 25s -duration 55s
 
-load-test-stage-2:
-	go run ./cmd/loadgen -url http://localhost:8080/chat -host chat.local -users 32 -ramp 20s -duration 45s
-
 load-test-stage-5:
 	go run ./cmd/loadgen -url http://localhost:8080/chat -auth-secret chatbot-dev-hmac-secret -users 48 -ramp 25s -duration 55s
 
@@ -114,3 +114,13 @@ telemetry-bridge:
 
 visualizer:
 	cd visualizer-3d && pnpm install && pnpm dev
+
+bench-p1:
+	bench/p1.sh
+
+bench-p2:
+	bench/p2.sh
+
+EXP ?= p1
+bench-sum:
+	go run ./cmd/benchsum bench/results/$(EXP)

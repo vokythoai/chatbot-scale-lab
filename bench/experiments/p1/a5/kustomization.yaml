@@ -1,0 +1,14 @@
+# P1 variant a5: Stage 01 with the CPU HPA target lowered to 5%.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../stages/01-naive-hpa/manifests.yaml
+patches:
+  - target:
+      group: autoscaling
+      kind: HorizontalPodAutoscaler
+      name: chatbot-api-naive-hpa
+    patch: |-
+      - op: replace
+        path: /spec/metrics/0/resource/target/averageUtilization
+        value: 5

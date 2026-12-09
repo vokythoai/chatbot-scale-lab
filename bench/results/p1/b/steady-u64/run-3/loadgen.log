@@ -1,0 +1,22 @@
+🚀 Chatbot LoadGen -> http://localhost:8080/chat (Host="chat.local") | peak_users=64 | ramp=25s | duration=55s
+  [t= 5s] active_users=13 | ok=19 (cache=0) | 429=0 | 400=0 | err=0
+  [t=10s] active_users=26 | ok=79 (cache=0) | 429=0 | 400=0 | err=0
+  [t=15s] active_users=39 | ok=170 (cache=0) | 429=0 | 400=0 | err=0
+  [t=20s] active_users=52 | ok=290 (cache=0) | 429=0 | 400=0 | err=0
+  [t=25s] active_users=64 | ok=417 (cache=0) | 429=0 | 400=0 | err=0
+  [t=30s] active_users=64 | ok=547 (cache=0) | 429=0 | 400=0 | err=0
+  [t=35s] active_users=64 | ok=688 (cache=0) | 429=0 | 400=0 | err=0
+  [t=40s] active_users=64 | ok=820 (cache=0) | 429=0 | 400=0 | err=0
+  [t=45s] active_users=64 | ok=944 (cache=0) | 429=0 | 400=0 | err=0
+  [t=50s] active_users=64 | ok=1068 (cache=0) | 429=0 | 400=0 | err=0
+  [t=55s] active_users=64 | ok=1187 (cache=0) | 429=0 | 400=0 | err=0
+
+========== LOAD TEST SUMMARY ==========
+  200 OK        : 1187 (semantic cache hits: 0)
+  429 RateLimit : 0
+  400 Guardrail : 0
+  5xx / Timeout : 0
+  Total P50     : 1658 ms
+  Total P95     : 3466 ms
+  Total P99     : 4254 ms
+=======================================

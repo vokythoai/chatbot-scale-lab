@@ -1,0 +1,21 @@
+# P1 variant b: Stage 01 without the HPA, chatbot-api fixed at 6 replicas (6 x MAX_INFLIGHT 8 = 48 slots).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../stages/01-naive-hpa/manifests.yaml
+patches:
+  - patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: chatbot-api-naive-hpa
+        namespace: chatbot-lab
+  - target:
+      group: apps
+      kind: Deployment
+      name: chatbot-api
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 6

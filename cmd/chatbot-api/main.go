@@ -45,6 +45,7 @@ type chatServer struct {
 	llmURL           string
 	authSecret       string
 	maxInflight      int
+	ragLookup        time.Duration
 	enableGuardrails bool
 	enableMemory     bool
 	enableSSEDefault bool
@@ -83,6 +84,7 @@ func newChatServer() *chatServer {
 	pgDSN := servicekit.EnvStr("POSTGRES_DSN", "")
 	authSecret := servicekit.EnvStr("MEMORY_AUTH_SECRET", "")
 	maxInflight := servicekit.EnvInt("MAX_INFLIGHT", 6)
+	ragLookupMs := servicekit.EnvInt("RAG_LOOKUP_MS", 0)
 	enableGuardrails := servicekit.EnvBool("ENABLE_GUARDRAILS", false)
 	enableMemory := servicekit.EnvBool("ENABLE_MEMORY", false)
 	enableSSEDefault := servicekit.EnvBool("ENABLE_SSE_DEFAULT", false)
@@ -103,6 +105,7 @@ func newChatServer() *chatServer {
 		llmURL:           llmURL,
 		authSecret:       authSecret,
 		maxInflight:      maxInflight,
+		ragLookup:        time.Duration(ragLookupMs) * time.Millisecond,
 		enableGuardrails: enableGuardrails,
 		enableMemory:     enableMemory,
 		enableSSEDefault: enableSSEDefault,
@@ -397,6 +400,18 @@ func (s *chatServer) handleChat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.gCPU.Set(0.11 + (s.gInflight.Value()/float64(s.maxInflight))*0.04)
+
+	// Simulated vector DB (RAG) lookup, matching rag-worker so stages stay comparable.
+	if s.ragLookup > 0 {
+		t := time.NewTimer(s.ragLookup)
+		select {
+		case <-t.C:
+		case <-r.Context().Done():
+			t.Stop()
+			releaseIdem()
+			return
+		}
+	}
 
 	persistTurn := func(reply string) {
 		if s.enableGuardrails && reply != "" {

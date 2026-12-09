@@ -1,0 +1,1 @@
+{"pod":"chatbot-api-85d5df9b88-k7hqd","reply":"KEDA scales AI chatbots using real demand signals like queue depth and vLLM waiting requests rather than misleading CPU or GPU utilization percentages. Decoupling WebSocket gateways from async","cache_hit":false,"pii_redacted":false,"fallback_used":false,"latency_ms":1180}
