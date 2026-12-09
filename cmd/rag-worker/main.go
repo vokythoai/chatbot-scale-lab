@@ -45,6 +45,7 @@ func main() {
 	groupName := servicekit.EnvStr("REDIS_GROUP", "rag-workers")
 	llmURL := servicekit.EnvStr("LLM_ENDPOINT", "http://mock-vllm:8000/v1/chat/completions")
 	ragDelayMs := servicekit.EnvInt("RAG_LOOKUP_MS", 180)
+	concurrency := max(servicekit.EnvInt("WORKER_CONCURRENCY", 4), 1)
 	metricsPort := servicekit.EnvStr("METRICS_PORT", "9091")
 
 	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
@@ -110,91 +111,77 @@ func main() {
 		time.Sleep(2 * time.Second)
 	}
 
-	// Background pending-job recovery loop: inspect idle PEL entries with XPendingExt first
-	// and skip actively locked jobs WITHOUT calling XClaim. This avoids resetting idle clocks
-	// on slow healthy jobs and prevents stealing PEL ownership from another worker.
-	var claimWG sync.WaitGroup
-	claimWG.Add(1)
-	go func() {
-		defer claimWG.Done()
-		tk := time.NewTicker(5 * time.Second)
-		defer tk.Stop()
-		for {
+	// Job slots: a worker spends almost all of a job waiting on the RAG lookup and the LLM
+	// stream, so one pod runs up to `concurrency` jobs at once. A slot is taken BEFORE a job is
+	// read or claimed, so the pod never pulls more work into its PEL than it can start now.
+	slots := make(chan struct{}, concurrency)
+	var jobsWG sync.WaitGroup
+	acquireFree := func(limit int) int {
+		n := 0
+		for n < limit {
 			select {
-			case <-ctx.Done():
-				return
-			case <-tk.C:
-				pending, err := rdb.XPendingExt(ctx, &redis.XPendingExtArgs{
-					Stream: streamName,
-					Group:  groupName,
-					Idle:   15 * time.Second,
-					Start:  "-",
-					End:    "+",
-					Count:  32,
-				}).Result()
-				if err != nil {
-					if strings.Contains(err.Error(), "NOGROUP") {
-						_ = rdb.XGroupCreateMkStream(ctx, streamName, groupName, "0").Err()
-					}
-					continue
-				}
-				var claimIDs []string
-				for _, p := range pending {
-					if len(claimIDs) >= 5 {
-						break
-					}
-					entries, rerr := rdb.XRange(ctx, streamName, p.ID, p.ID).Result()
-					if rerr != nil || len(entries) == 0 {
-						continue
-					}
-					if idemKey, _ := entries[0].Values["idempotency_key"].(string); idemKey != "" {
-						if exists, eerr := rdb.Exists(ctx, "idem:lock:"+idemKey).Result(); eerr == nil && exists > 0 {
-							// Active worker is still heartbeating this job; leave idle clock & PEL ownership intact.
-							continue
-						}
-					}
-					claimIDs = append(claimIDs, p.ID)
-				}
-				if len(claimIDs) == 0 {
-					continue
-				}
-				msgs, err := rdb.XClaim(ctx, &redis.XClaimArgs{
-					Stream:   streamName,
-					Group:    groupName,
-					Consumer: podName,
-					MinIdle:  15 * time.Second,
-					Messages: claimIDs,
-				}).Result()
-				if err != nil {
-					continue
-				}
-				for _, msg := range msgs {
-					processJob(context.Background(), rdb, httpClient, llmURL, streamName, groupName, podName, ragDelayMs, msg, gActiveJobs, cProcessed, cFailed, cExpired, cDeduped)
-				}
+			case slots <- struct{}{}:
+				n++
+			default:
+				return n
 			}
 		}
-	}()
+		return n
+	}
+	release := func(n int) {
+		for range n {
+			<-slots
+		}
+	}
+	dispatch := func(msg redis.XMessage, reclaimed bool) {
+		jobsWG.Add(1)
+		go func() {
+			defer jobsWG.Done()
+			defer release(1)
+			processJob(context.Background(), rdb, httpClient, llmURL, streamName, groupName, podName, ragDelayMs, msg, reclaimed, gActiveJobs, cProcessed, cFailed, cExpired, cDeduped)
+		}()
+	}
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGTERM, syscall.SIGINT)
 	go func() {
 		<-sigCh
 		ready.Store(false)
-		log.Printf("[rag-worker] SIGTERM received, finishing active job before shutdown...")
+		log.Printf("[rag-worker] SIGTERM received, finishing active jobs before shutdown...")
 		cancel()
 	}()
 
-	log.Printf("[rag-worker] pod=%s consuming stream=%s group=%s llm=%s", podName, streamName, groupName, llmURL)
+	log.Printf("[rag-worker] pod=%s consuming stream=%s group=%s llm=%s concurrency=%d", podName, streamName, groupName, llmURL, concurrency)
 
+	nextRecovery := time.Now()
 	for ctx.Err() == nil {
+		// Block until at least one slot is free, then fill every free slot: orphaned jobs first
+		// (checked every 5s), then new jobs from the stream.
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			continue
+		}
+		free := 1 + acquireFree(concurrency-1)
+		if time.Now().After(nextRecovery) {
+			nextRecovery = time.Now().Add(5 * time.Second)
+			for _, msg := range claimOrphans(ctx, rdb, streamName, groupName, podName, min(free, 5)) {
+				dispatch(msg, true)
+				free--
+			}
+			if free == 0 {
+				continue
+			}
+		}
 		streams, err := rdb.XReadGroup(ctx, &redis.XReadGroupArgs{
 			Group:    groupName,
 			Consumer: podName,
 			Streams:  []string{streamName, ">"},
-			Count:    1,
+			Count:    int64(free),
 			Block:    2 * time.Second,
 		}).Result()
 		if err != nil {
+			release(free)
 			if errors.Is(err, redis.Nil) || ctx.Err() != nil {
 				continue
 			}
@@ -207,16 +194,19 @@ func main() {
 			continue
 		}
 
+		started := 0
 		for _, s := range streams {
 			for _, msg := range s.Messages {
-				processJob(context.Background(), rdb, httpClient, llmURL, streamName, groupName, podName, ragDelayMs, msg, gActiveJobs, cProcessed, cFailed, cExpired, cDeduped)
+				dispatch(msg, false)
+				started++
 			}
 		}
+		release(free - started)
 	}
 
-	// Wait for any in-flight reclaimed job, then remove consumer registration ONLY if no pending
-	// entries remain (so unacked failed jobs stay in the PEL for healthy workers to XClaim & retry).
-	claimWG.Wait()
+	// Let every in-flight job finish. Remove the consumer registration ONLY if no pending entries
+	// remain (so unacked failed jobs stay in the PEL for healthy workers to XClaim & retry).
+	jobsWG.Wait()
 	cleanCtx, cleanCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cleanCancel()
 	if rem, err := rdb.XPendingExt(cleanCtx, &redis.XPendingExtArgs{
@@ -233,6 +223,55 @@ func main() {
 	log.Printf("[rag-worker] pod=%s shut down cleanly", podName)
 }
 
+// claimOrphans recovers up to limit jobs left in the PEL by a crashed worker. It inspects idle
+// entries with XPendingExt first and skips jobs whose idempotency lock is still heartbeated
+// WITHOUT calling XClaim, so a slow healthy job keeps its idle clock and its PEL owner.
+func claimOrphans(ctx context.Context, rdb *redis.Client, streamName, groupName, podName string, limit int) []redis.XMessage {
+	pending, err := rdb.XPendingExt(ctx, &redis.XPendingExtArgs{
+		Stream: streamName,
+		Group:  groupName,
+		Idle:   15 * time.Second,
+		Start:  "-",
+		End:    "+",
+		Count:  32,
+	}).Result()
+	if err != nil {
+		if strings.Contains(err.Error(), "NOGROUP") {
+			_ = rdb.XGroupCreateMkStream(ctx, streamName, groupName, "0").Err()
+		}
+		return nil
+	}
+	var claimIDs []string
+	for _, p := range pending {
+		if len(claimIDs) >= limit {
+			break
+		}
+		entries, rerr := rdb.XRange(ctx, streamName, p.ID, p.ID).Result()
+		if rerr != nil || len(entries) == 0 {
+			continue
+		}
+		if idemKey, _ := entries[0].Values["idempotency_key"].(string); idemKey != "" {
+			if exists, eerr := rdb.Exists(ctx, "idem:lock:"+idemKey).Result(); eerr == nil && exists > 0 {
+				continue
+			}
+		}
+		claimIDs = append(claimIDs, p.ID)
+	}
+	if len(claimIDs) == 0 {
+		return nil
+	}
+	msgs, err := rdb.XClaim(ctx, &redis.XClaimArgs{
+		Stream:   streamName,
+		Group:    groupName,
+		Consumer: podName,
+		MinIdle:  15 * time.Second,
+		Messages: claimIDs,
+	}).Result()
+	if err != nil {
+		return nil
+	}
+	return msgs
+}
 func processJob(
 	ctx context.Context,
 	rdb *redis.Client,
@@ -240,6 +279,7 @@ func processJob(
 	llmURL, streamName, groupName, podName string,
 	ragDelayMs int,
 	msg redis.XMessage,
+	reclaimed bool,
 	gActive *prom.Gauge,
 	cProcessed, cFailed, cExpired, cDeduped *prom.Counter,
 ) {
@@ -250,6 +290,15 @@ func processJob(
 	prompt, _ := msg.Values["prompt"].(string)
 	idemKey, _ := msg.Values["idempotency_key"].(string)
 	respChan := "chat:resp:" + jobID
+
+	// A reclaimed job may already have streamed part of its answer from the worker that died.
+	// Tell the gateway to discard it before this attempt sends anything, so the client never
+	// sees the start of the answer twice.
+	announceRetry := func() {
+		if reclaimed {
+			_ = rdb.Publish(ctx, respChan, fmt.Sprintf(`{"pod":%q,"reset":true}`, podName)).Err()
+		}
+	}
 
 	// Skip abandoned jobs whose client already timed out
 	if dlRaw, ok := msg.Values["deadline_unix_ms"].(string); ok {
@@ -278,6 +327,7 @@ func processJob(
 		doneVal, err := rdb.Get(ctx, "idem:done:"+idemKey).Result()
 		if err == nil && doneVal != "" {
 			cDeduped.Inc()
+			announceRetry()
 			_ = rdb.Publish(ctx, respChan, fmt.Sprintf(`{"pod":%q,"delta":%q}`, podName, doneVal)).Err()
 			_ = rdb.Publish(ctx, respChan, "[DONE]").Err()
 			_ = rdb.XAck(ctx, streamName, groupName, msg.ID).Err()
@@ -314,6 +364,8 @@ func processJob(
 		}
 	}
 	defer releaseLock()
+
+	announceRetry()
 
 	// Simulate Vector DB (RAG) retrieval latency
 	time.Sleep(time.Duration(ragDelayMs) * time.Millisecond)

@@ -280,11 +280,17 @@ func (g *gatewayServer) streamResponse(w http.ResponseWriter, r *http.Request, c
 			var chunk struct {
 				Delta string `json:"delta"`
 				Error string `json:"error"`
+				Reset bool   `json:"reset"`
 			}
 			if json.Unmarshal([]byte(payload), &chunk) == nil {
-				if chunk.Error != "" {
+				switch {
+				case chunk.Reset:
+					// The job moved to another worker after a crash; it restarts the answer from
+					// the first token. Clients drop what they have rendered so far.
+					textBuf.Reset()
+				case chunk.Error != "":
 					hadError = true
-				} else if chunk.Delta != "" {
+				case chunk.Delta != "":
 					textBuf.WriteString(chunk.Delta)
 				}
 			}

@@ -200,6 +200,8 @@ spec:
               value: "rag-workers"
             - name: LLM_ENDPOINT
               value: "http://mock-vllm:8000/v1/chat/completions"
+            - name: WORKER_CONCURRENCY
+              value: "4" # jobs per pod; a worker mostly waits on RAG + LLM I/O
           resources:
             requests:
               cpu: "100m"
@@ -228,3 +230,12 @@ spec:
         consumerGroup: rag-workers
         lagCount: "4"
         activationLagCount: "0" # Activates 0 -> 1 as soon as lag > 0 (even a single user!)
+    # Lag only counts jobs no worker has read yet. Jobs already running sit in the PEL instead,
+    # so a lag-only scaler undercounts a busy fleet. This trigger keeps the average in-flight
+    # jobs per pod at 3 of the 4 WORKER_CONCURRENCY slots; KEDA uses the larger of the two.
+    - type: redis-streams
+      metadata:
+        address: redis.chatbot-lab.svc.cluster.local:6379
+        stream: chat:jobs
+        consumerGroup: rag-workers
+        pendingEntriesCount: "3"
