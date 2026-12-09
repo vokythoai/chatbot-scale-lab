@@ -1,0 +1,75 @@
+{
+  "exp": "p3",
+  "variant": "a-narrow",
+  "profile": "burst",
+  "run": "1",
+  "loadStartMs": 1796812529591,
+  "loadEndMs": 1796812589592,
+  "tailEndMs": 1796812590280,
+  "summary": {
+    "ok": 223,
+    "cacheHits": 0,
+    "errors": {
+      "client_timeout": 0,
+      "conn_error": 0,
+      "http_400": 0,
+      "http_429": 0,
+      "http_502": 0,
+      "http_503": 0,
+      "http_504": 158,
+      "http_other": 0,
+      "stream_error": 0
+    },
+    "p50Ms": 3730,
+    "p95Ms": 12079,
+    "p99Ms": 13290,
+    "ttftP50Ms": 2782,
+    "ttftP99Ms": 12363,
+    "resetStreams": 0,
+    "duplicateStreams": 0
+  },
+  "deployments": {
+    "chatbot-api": {
+      "maxReady": 8,
+      "timeToMaxSec": 56.648,
+      "podSecondsLoad": 130.04199999999997,
+      "podSecondsTail": 5.504
+    },
+    "floci": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.937,
+      "podSecondsLoad": 60.00100000000002,
+      "podSecondsTail": 0.688
+    },
+    "mock-vllm": {
+      "maxReady": 2,
+      "timeToMaxSec": 1.937,
+      "podSecondsLoad": 120.00200000000004,
+      "podSecondsTail": 1.376
+    },
+    "postgres": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.937,
+      "podSecondsLoad": 60.00100000000002,
+      "podSecondsTail": 0.688
+    },
+    "prometheus": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.937,
+      "podSecondsLoad": 60.00100000000002,
+      "podSecondsTail": 0.688
+    },
+    "redis": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.937,
+      "podSecondsLoad": 60.00100000000002,
+      "podSecondsTail": 0.688
+    }
+  },
+  "vllm": {
+    "maxWaiting": 20,
+    "meanWaiting": 4.709677419354839,
+    "maxRunning": 12,
+    "maxPodWaiting": 17
+  }
+}

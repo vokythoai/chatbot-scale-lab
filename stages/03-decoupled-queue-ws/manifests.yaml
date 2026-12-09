@@ -5,7 +5,7 @@ metadata:
   name: mock-vllm
   namespace: chatbot-lab
 spec:
-  replicas: 2
+  replicas: 8 # fixed "ample backend": 8 x 6 batch slots >= 48 users
   selector:
     matchLabels:
       app: mock-vllm
@@ -27,6 +27,12 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            failureThreshold: 15
+            periodSeconds: 2
           readinessProbe:
             httpGet:
               path: /healthz
@@ -43,13 +49,19 @@ spec:
           env:
             - name: MAX_CONCURRENT_BATCH
               value: "6"
+            - name: BASE_TTFT_MS
+              value: "250"
+            - name: TOKEN_INTERVAL_MS
+              value: "25"
+            - name: MODEL_LOAD_DELAY_SEC
+              value: "5"
           resources:
             requests:
-              cpu: "100m"
-              memory: "128Mi"
-            limits:
-              cpu: "400m"
+              cpu: "200m"
               memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
 ---
 apiVersion: v1
 kind: Service
@@ -148,7 +160,7 @@ spec:
       targetPort: 8080
       nodePort: 30080
 ---
-# Async RAG / Agent Workers: Scale 0 -> 12 strictly based on Redis Streams consumer lag
+# Async RAG / Agent Workers: scale 0 -> 10 on Redis Streams lag (unread jobs) and pending entries (jobs in flight)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -201,7 +213,7 @@ spec:
             - name: LLM_ENDPOINT
               value: "http://mock-vllm:8000/v1/chat/completions"
             - name: WORKER_CONCURRENCY
-              value: "4" # jobs per pod; a worker mostly waits on RAG + LLM I/O
+              value: "8" # jobs per pod, same as chatbot-api MAX_INFLIGHT; a worker mostly waits on RAG + LLM I/O
           resources:
             requests:
               cpu: "100m"
@@ -221,7 +233,7 @@ spec:
   pollingInterval: 5
   cooldownPeriod: 90
   minReplicaCount: 0
-  maxReplicaCount: 12
+  maxReplicaCount: 10 # 10 x 8 slots, the same ceiling as the Stage 02 chatbot-api
   triggers:
     - type: redis-streams
       metadata:
@@ -232,10 +244,10 @@ spec:
         activationLagCount: "0" # Activates 0 -> 1 as soon as lag > 0 (even a single user!)
     # Lag only counts jobs no worker has read yet. Jobs already running sit in the PEL instead,
     # so a lag-only scaler undercounts a busy fleet. This trigger keeps the average in-flight
-    # jobs per pod at 3 of the 4 WORKER_CONCURRENCY slots; KEDA uses the larger of the two.
+    # jobs per pod at 6 of the 8 WORKER_CONCURRENCY slots; KEDA uses the larger of the two.
     - type: redis-streams
       metadata:
         address: redis.chatbot-lab.svc.cluster.local:6379
         stream: chat:jobs
         consumerGroup: rag-workers
-        pendingEntriesCount: "3"
+        pendingEntriesCount: "6"

@@ -1,0 +1,14 @@
+# P3 variant b-narrow: variant b with mock-vllm cut to 2 replicas (12 model slots), for the burst profile.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../b
+patches:
+  - target:
+      group: apps
+      kind: Deployment
+      name: mock-vllm
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2

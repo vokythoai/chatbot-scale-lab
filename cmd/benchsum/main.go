@@ -1,7 +1,11 @@
 // Command benchsum turns bench/run.sh output into numbers.
 //
-//	benchsum -result <run-dir>   write <run-dir>/result.json from loadgen.json|coldstart.json + samples.csv
-//	benchsum <results/exp-dir>   print markdown tables (median and min–max over runs) for one experiment
+//	benchsum -result <run-dir> [-prom URL]   write <run-dir>/result.json from the run's raw files
+//	benchsum <results/exp-dir>               print markdown tables (median and min–max over runs), one per profile family
+//
+// Raw files read by -result: loadgen.json or coldstart.json, samples.csv, and when present
+// groups.csv + jobs.json (Stage 03 consumer group), chaos.json (pod removed mid-load) and
+// vllm.json (Prometheus vLLM queue stats; queried and written when -prom is set).
 package main
 
 import (
@@ -11,6 +15,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,23 +26,25 @@ import (
 	"time"
 )
 
-// targetDeployment is the autoscaled deployment the tables report on.
-const targetDeployment = "chatbot-api"
-
 var errorClasses = []string{
 	"http_400", "http_429", "http_502", "http_503", "http_504",
 	"http_other", "client_timeout", "conn_error", "stream_error",
 }
 
+// appDeployments are the autoscaled deployments, in the order a run's "app" is picked.
+var appDeployments = []string{"chatbot-api", "rag-worker"}
+
 type loadSummary struct {
-	OK        int            `json:"ok"`
-	CacheHits int            `json:"cacheHits"`
-	Errors    map[string]int `json:"errors"`
-	P50Ms     float64        `json:"p50Ms"`
-	P95Ms     float64        `json:"p95Ms"`
-	P99Ms     float64        `json:"p99Ms"`
-	TTFTP50Ms float64        `json:"ttftP50Ms"`
-	TTFTP99Ms float64        `json:"ttftP99Ms"`
+	OK               int            `json:"ok"`
+	CacheHits        int            `json:"cacheHits"`
+	Errors           map[string]int `json:"errors"`
+	P50Ms            float64        `json:"p50Ms"`
+	P95Ms            float64        `json:"p95Ms"`
+	P99Ms            float64        `json:"p99Ms"`
+	TTFTP50Ms        float64        `json:"ttftP50Ms"`
+	TTFTP99Ms        float64        `json:"ttftP99Ms"`
+	ResetStreams     int            `json:"resetStreams"`
+	DuplicateStreams int            `json:"duplicateStreams"`
 }
 
 type loadgenFile struct {
@@ -66,6 +74,36 @@ type deploymentStats struct {
 	samplesInWindow int
 }
 
+// jobStats is the Stage 03 consumer-group accounting written by run.sh (jobs.json) plus the
+// maxima of its 2 s group samples (groups.csv).
+type jobStats struct {
+	Added             int     `json:"added"`
+	AddedInRange      int     `json:"addedInRange"`
+	PendingAfterDrain int     `json:"pendingAfterDrain"`
+	LagAfterDrain     int     `json:"lagAfterDrain"`
+	DrainSec          float64 `json:"drainSec"`
+	MaxLag            int     `json:"maxLag"`
+	MaxPending        int     `json:"maxPending"`
+}
+
+type vllmStats struct {
+	MaxWaiting    float64 `json:"maxWaiting"`
+	MeanWaiting   float64 `json:"meanWaiting"`
+	MaxRunning    float64 `json:"maxRunning"`
+	MaxPodWaiting float64 `json:"maxPodWaiting"`
+}
+
+type chaosInfo struct {
+	Mode      string  `json:"mode"`
+	Target    string  `json:"target"`
+	Pod       string  `json:"pod"`
+	Node      string  `json:"node"`
+	AtMs      int64   `json:"atMs"`
+	OffsetSec float64 `json:"offsetSec"`
+	JobsHeld  *int    `json:"jobsHeld"` // rag-worker: PEL entries; chatbot-api / ws-gateway: in-flight streams
+	Error     string  `json:"error,omitempty"`
+}
+
 type result struct {
 	Exp         string                      `json:"exp"`
 	Variant     string                      `json:"variant"`
@@ -78,6 +116,60 @@ type result struct {
 	Coldstart   *coldstartFile              `json:"coldstart,omitempty"`
 	Deployments map[string]*deploymentStats `json:"deployments"`
 	MaxHPACPU   *float64                    `json:"maxHpaCpuPct,omitempty"`
+	Jobs        *jobStats                   `json:"jobs,omitempty"`
+	VLLM        *vllmStats                  `json:"vllm,omitempty"`
+	Chaos       *chaosInfo                  `json:"chaos,omitempty"`
+
+	requests []requestRecord // from the sibling loadgen.json, loaded for the tables only
+}
+
+// requestRecord is one loadgen.json request: t = start, ms since load start.
+type requestRecord struct {
+	T     int64   `json:"t"`
+	Ms    float64 `json:"ms"`
+	Class string  `json:"class"`
+}
+
+// servingDeployments carry user traffic; their ready pod-seconds are the cost of serving.
+// Backends and infra (mock-vllm, redis, prometheus, postgres, floci) are never counted.
+var servingDeployments = []string{"chatbot-api", "ws-gateway", "rag-worker"}
+
+// steadyFromMs is where the steady-state window starts: after the 25 s ramp and the first
+// scale-out have settled, and after the t=30 s chaos point.
+const steadyFromMs = 35_000
+
+// pct matches loadgen's percentile: the value at index (n-1)·p of the sorted sample.
+func pct(v []float64, p float64) float64 {
+	if len(v) == 0 {
+		return 0
+	}
+	s := slices.Clone(v)
+	slices.Sort(s)
+	return s[int(float64(len(s)-1)*p)]
+}
+
+// steadyWindow returns OK/s and the 200 OK latencies of requests that started at t ≥ 35 s.
+func (r result) steadyWindow() (okPerSec float64, lat []float64, ok bool) {
+	secs := float64(r.LoadEndMs-r.LoadStartMs-steadyFromMs) / 1000
+	if r.requests == nil || secs <= 0 {
+		return 0, nil, false
+	}
+	for _, q := range r.requests {
+		if q.T >= steadyFromMs && q.Class == "ok" {
+			lat = append(lat, q.Ms)
+		}
+	}
+	return float64(len(lat)) / secs, lat, true
+}
+
+// app is the autoscaled deployment the run's replica columns describe.
+func (r result) app() string {
+	for _, name := range appDeployments {
+		if r.Deployments[name] != nil {
+			return name
+		}
+	}
+	return ""
 }
 
 type sample struct {
@@ -89,15 +181,16 @@ type sample struct {
 
 func main() {
 	resultDir := flag.String("result", "", "run directory to summarise into result.json")
+	promURL := flag.String("prom", "", "Prometheus base URL; with -result, query vLLM queue stats for the load window into vllm.json")
 	flag.Parse()
 	var err error
 	switch {
 	case *resultDir != "":
-		err = writeResult(*resultDir)
+		err = writeResult(*resultDir, *promURL)
 	case flag.NArg() == 1:
 		err = printTables(os.Stdout, flag.Arg(0))
 	default:
-		err = errors.New("usage: benchsum -result <run-dir> | benchsum <results/exp-dir>")
+		err = errors.New("usage: benchsum -result <run-dir> [-prom URL] | benchsum <results/exp-dir>")
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "benchsum:", err)
@@ -113,7 +206,27 @@ func readJSON(path string, v any) error {
 	return json.Unmarshal(data, v)
 }
 
-func writeResult(dir string) error {
+// readOptionalJSON reads path into v, reporting false when the file does not exist.
+func readOptionalJSON(path string, v any) (bool, error) {
+	err := readJSON(path, v)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", path, err)
+	}
+	return true, nil
+}
+
+func writeJSON(path string, v any) error {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, append(data, '\n'), 0o644)
+}
+
+func writeResult(dir, promURL string) error {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return err
@@ -156,6 +269,7 @@ func writeResult(dir string) error {
 	}
 
 	res.Deployments = make(map[string]*deploymentStats, len(samples))
+	inWindow := 0
 	for name, ss := range samples {
 		st := &deploymentStats{
 			PodSecondsLoad: podSeconds(ss, res.LoadStartMs, res.LoadEndMs),
@@ -175,17 +289,156 @@ func writeResult(dir string) error {
 				res.MaxHPACPU = &v
 			}
 		}
+		inWindow += st.samplesInWindow
 		res.Deployments[name] = st
 	}
-	if st := res.Deployments[targetDeployment]; st == nil || st.samplesInWindow == 0 {
-		return fmt.Errorf("%s: samples.csv has no %s samples inside the load window", dir, targetDeployment)
+	if inWindow == 0 {
+		return fmt.Errorf("%s: samples.csv has no samples inside the load window", dir)
 	}
 
-	data, err := json.MarshalIndent(res, "", "  ")
+	var jobs jobStats
+	if ok, err := readOptionalJSON(filepath.Join(dir, "jobs.json"), &jobs); err != nil {
+		return err
+	} else if ok {
+		if err := groupMaxima(filepath.Join(dir, "groups.csv"), res.LoadStartMs, &jobs); err != nil {
+			return err
+		}
+		res.Jobs = &jobs
+	}
+
+	var chaos chaosInfo
+	if ok, err := readOptionalJSON(filepath.Join(dir, "chaos.json"), &chaos); err != nil {
+		return err
+	} else if ok {
+		if chaos.AtMs > 0 {
+			chaos.OffsetSec = float64(chaos.AtMs-res.LoadStartMs) / 1000
+		}
+		res.Chaos = &chaos
+	}
+
+	vllmPath := filepath.Join(dir, "vllm.json")
+	if promURL != "" && res.Summary != nil {
+		st, err := queryVLLM(promURL, res.LoadStartMs, res.LoadEndMs)
+		if err != nil {
+			return err
+		}
+		if err := writeJSON(vllmPath, st); err != nil {
+			return err
+		}
+	}
+	var vllm vllmStats
+	if ok, err := readOptionalJSON(vllmPath, &vllm); err != nil {
+		return err
+	} else if ok {
+		res.VLLM = &vllm
+	}
+
+	return writeJSON(filepath.Join(dir, "result.json"), res)
+}
+
+// groupMaxima folds the epoch_ms,lag,pending rows of groups.csv from loadStart on into jobs.
+func groupMaxima(path string, loadStartMs int64, jobs *jobStats) error {
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "result.json"), append(data, '\n'), 0o644)
+	defer f.Close()
+	r := csv.NewReader(f)
+	r.FieldsPerRecord = -1
+	for {
+		rec, err := r.Read()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		if len(rec) < 3 || rec[0] == "epoch_ms" {
+			continue
+		}
+		ms, err := strconv.ParseInt(rec[0], 10, 64)
+		if err != nil || ms < loadStartMs {
+			continue
+		}
+		lag, _ := strconv.Atoi(rec[1]) // empty lag (group not yet readable) counts as 0
+		pending, _ := strconv.Atoi(rec[2])
+		jobs.MaxLag = max(jobs.MaxLag, lag)
+		jobs.MaxPending = max(jobs.MaxPending, pending)
+	}
+}
+
+// queryVLLM reads the vLLM scheduler queue over [from, to] from Prometheus at a 2 s step.
+func queryVLLM(base string, fromMs, toMs int64) (vllmStats, error) {
+	series := func(query string) ([]float64, error) {
+		q := url.Values{
+			"query": {query},
+			"start": {strconv.FormatFloat(float64(fromMs)/1000, 'f', 3, 64)},
+			"end":   {strconv.FormatFloat(float64(toMs)/1000, 'f', 3, 64)},
+			"step":  {"2"},
+		}
+		client := &http.Client{Timeout: 15 * time.Second}
+		resp, err := client.Get(strings.TrimRight(base, "/") + "/api/v1/query_range?" + q.Encode())
+		if err != nil {
+			return nil, fmt.Errorf("prometheus %s: %w", query, err)
+		}
+		defer resp.Body.Close()
+		var body struct {
+			Status string `json:"status"`
+			Error  string `json:"error"`
+			Data   struct {
+				Result []struct {
+					Values [][2]any `json:"values"`
+				} `json:"result"`
+			} `json:"data"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			return nil, fmt.Errorf("prometheus %s: %w", query, err)
+		}
+		if body.Status != "success" {
+			return nil, fmt.Errorf("prometheus %s: %s", query, body.Error)
+		}
+		var out []float64
+		for _, s := range body.Data.Result {
+			for _, v := range s.Values {
+				str, _ := v[1].(string)
+				if x, err := strconv.ParseFloat(str, 64); err == nil {
+					out = append(out, x)
+				}
+			}
+		}
+		return out, nil
+	}
+	var st vllmStats
+	waiting, err := series(`sum(vllm_num_requests_waiting{app="mock-vllm"})`)
+	if err != nil {
+		return st, err
+	}
+	running, err := series(`sum(vllm_num_requests_running{app="mock-vllm"})`)
+	if err != nil {
+		return st, err
+	}
+	podWaiting, err := series(`max(vllm_num_requests_waiting{app="mock-vllm"})`)
+	if err != nil {
+		return st, err
+	}
+	if len(waiting) > 0 {
+		st.MaxWaiting = slices.Max(waiting)
+		var sum float64
+		for _, w := range waiting {
+			sum += w
+		}
+		st.MeanWaiting = sum / float64(len(waiting))
+	}
+	if len(running) > 0 {
+		st.MaxRunning = slices.Max(running)
+	}
+	if len(podWaiting) > 0 {
+		st.MaxPodWaiting = slices.Max(podWaiting)
+	}
+	return st, nil
 }
 
 // readSamples parses epoch_ms,deployment,replicas,readyReplicas,hpaCpuPct rows, grouped by deployment and sorted by time.
@@ -277,6 +530,63 @@ func cell(v []float64, decimals int) string {
 	return fmt.Sprintf("%s (%s–%s)", f(median(v)), f(lo), f(hi))
 }
 
+// family groups profiles that share a table: steady and steady-u64, chaos-kill-<target>, ...
+func family(profile string) string {
+	for _, f := range []string{"chaos-kill", "chaos-grace"} {
+		if strings.HasPrefix(profile, f) {
+			return f
+		}
+	}
+	f, _, _ := strings.Cut(profile, "-")
+	return f
+}
+
+var familyOrder = []string{"steady", "burst0", "burst", "chaos-kill", "chaos-grace"}
+
+// column is one optional table column: get returns a run's value, false when the run has none.
+type column struct {
+	header   string
+	decimals int
+	get      func(r result) (float64, bool)
+}
+
+func summaryCol(header string, get func(s *loadSummary) float64) column {
+	return column{header: header, get: func(r result) (float64, bool) {
+		if r.Summary == nil {
+			return 0, false
+		}
+		return get(r.Summary), true
+	}}
+}
+
+func appCol(header string, decimals int, get func(d *deploymentStats) float64) column {
+	return column{header: header, decimals: decimals, get: func(r result) (float64, bool) {
+		d := r.Deployments[r.app()]
+		if d == nil {
+			return 0, false
+		}
+		return get(d), true
+	}}
+}
+
+func jobsCol(header string, get func(j *jobStats) float64) column {
+	return column{header: header, get: func(r result) (float64, bool) {
+		if r.Jobs == nil {
+			return 0, false
+		}
+		return get(r.Jobs), true
+	}}
+}
+
+func vllmCol(header string, decimals int, get func(v *vllmStats) float64) column {
+	return column{header: header, decimals: decimals, get: func(r result) (float64, bool) {
+		if r.VLLM == nil {
+			return 0, false
+		}
+		return get(r.VLLM), true
+	}}
+}
+
 func printTables(w io.Writer, expDir string) error {
 	paths, err := filepath.Glob(filepath.Join(expDir, "*", "*", "run-*", "result.json"))
 	if err != nil {
@@ -292,6 +602,19 @@ func printTables(w io.Writer, expDir string) error {
 		if err := readJSON(p, &r); err != nil {
 			return fmt.Errorf("%s: %w", p, err)
 		}
+		if r.Summary != nil {
+			var lg struct {
+				Requests []requestRecord `json:"requests"`
+			}
+			if ok, err := readOptionalJSON(filepath.Join(filepath.Dir(p), "loadgen.json"), &lg); err != nil {
+				return err
+			} else if ok {
+				r.requests = lg.Requests
+				if r.requests == nil {
+					r.requests = []requestRecord{}
+				}
+			}
+		}
 		k := key{r.Variant, r.Profile}
 		groups[k] = append(groups[k], r)
 	}
@@ -306,85 +629,214 @@ func printTables(w io.Writer, expDir string) error {
 		return keys[a].variant < keys[b].variant
 	})
 
-	// Error classes that are non-zero anywhere in the experiment get a column.
-	var classes []string
-	for _, cls := range errorClasses {
-		for _, rs := range groups {
-			if slices.ContainsFunc(rs, func(r result) bool { return r.Summary != nil && r.Summary.Errors[cls] > 0 }) {
-				classes = append(classes, cls)
-				break
-			}
-		}
-	}
-
 	exp := filepath.Base(filepath.Clean(expDir))
-	var loadKeys, coldKeys []key
+	families := map[string][]key{}
+	var coldKeys []key
 	for _, k := range keys {
 		if groups[k][0].Coldstart != nil {
 			coldKeys = append(coldKeys, k)
-		} else {
-			loadKeys = append(loadKeys, k)
+			continue
 		}
+		f := family(k.profile)
+		families[f] = append(families[f], k)
 	}
+	var famNames []string
+	for f := range families {
+		famNames = append(famNames, f)
+	}
+	sort.Slice(famNames, func(a, b int) bool {
+		ia, ib := slices.Index(familyOrder, famNames[a]), slices.Index(familyOrder, famNames[b])
+		if ia < 0 {
+			ia = len(familyOrder)
+		}
+		if ib < 0 {
+			ib = len(familyOrder)
+		}
+		if ia != ib {
+			return ia < ib
+		}
+		return famNames[a] < famNames[b]
+	})
 
-	if len(loadKeys) > 0 {
-		fmt.Fprintf(w, "## %s: load profiles (median (min–max) over runs; %s replicas)\n\n", exp, targetDeployment)
-		header := []string{"variant", "profile", "runs", "OK"}
-		header = append(header, classes...)
-		header = append(header, "P50 ms", "P95 ms", "P99 ms", "max replicas", "t→max s", "pod-s load", "pod-s tail", "max HPA CPU %")
+	for _, fam := range famNames {
+		fkeys := families[fam]
+		var runs []result
+		for _, k := range fkeys {
+			runs = append(runs, groups[k]...)
+		}
+		has := func(pred func(r result) bool) bool { return slices.ContainsFunc(runs, pred) }
+
+		cols := []column{summaryCol("OK", func(s *loadSummary) float64 { return float64(s.OK) })}
+		// Error classes that are non-zero anywhere in the family get a column.
+		var shown []string
+		for _, cls := range errorClasses {
+			if has(func(r result) bool { return r.Summary != nil && r.Summary.Errors[cls] > 0 }) {
+				shown = append(shown, cls)
+				cols = append(cols, summaryCol(cls, func(s *loadSummary) float64 { return float64(s.Errors[cls]) }))
+			}
+		}
+		if strings.HasPrefix(fam, "burst") {
+			cols = append(cols, column{header: "OK/s", decimals: 1, get: func(r result) (float64, bool) {
+				secs := float64(r.LoadEndMs-r.LoadStartMs) / 1000
+				if r.Summary == nil || secs <= 0 {
+					return 0, false
+				}
+				return float64(r.Summary.OK) / secs, true
+			}})
+		}
+		cols = append(cols,
+			summaryCol("P50 ms", func(s *loadSummary) float64 { return s.P50Ms }),
+			summaryCol("P95 ms", func(s *loadSummary) float64 { return s.P95Ms }),
+			summaryCol("P99 ms", func(s *loadSummary) float64 { return s.P99Ms }),
+		)
+		burst := strings.HasPrefix(fam, "burst")
+		if burst {
+			// Latency of every request, errors included: a fast 504 must not read as a fast answer.
+			allPct := func(p float64) func(r result) (float64, bool) {
+				return func(r result) (float64, bool) {
+					if len(r.requests) == 0 {
+						return 0, false
+					}
+					ms := make([]float64, len(r.requests))
+					for i, q := range r.requests {
+						ms[i] = q.Ms
+					}
+					return pct(ms, p), true
+				}
+			}
+			cols = append(cols,
+				column{header: "P50 all ms", get: allPct(0.50)},
+				column{header: "P99 all ms", get: allPct(0.99)},
+			)
+		}
+		steady := fam == "steady" || strings.HasPrefix(fam, "chaos-")
+		if steady {
+			windowPct := func(p float64) func(r result) (float64, bool) {
+				return func(r result) (float64, bool) {
+					_, lat, ok := r.steadyWindow()
+					if !ok || len(lat) == 0 {
+						return 0, false
+					}
+					return pct(lat, p), true
+				}
+			}
+			cols = append(cols,
+				column{header: "OK/s ≥35s", decimals: 1, get: func(r result) (float64, bool) {
+					perSec, _, ok := r.steadyWindow()
+					return perSec, ok
+				}},
+				column{header: "P50 ≥35s", get: windowPct(0.50)},
+				column{header: "P99 ≥35s", get: windowPct(0.99)},
+			)
+		}
+		if has(func(r result) bool {
+			return r.Jobs != nil || (r.Summary != nil && r.Summary.ResetStreams+r.Summary.DuplicateStreams > 0)
+		}) {
+			cols = append(cols,
+				summaryCol("reset streams", func(s *loadSummary) float64 { return float64(s.ResetStreams) }),
+				summaryCol("dup streams", func(s *loadSummary) float64 { return float64(s.DuplicateStreams) }),
+			)
+		}
+		if has(func(r result) bool { return r.Chaos != nil }) {
+			cols = append(cols, column{header: "victim held", get: func(r result) (float64, bool) {
+				if r.Chaos == nil || r.Chaos.JobsHeld == nil {
+					return 0, false
+				}
+				return float64(*r.Chaos.JobsHeld), true
+			}})
+		}
+		if has(func(r result) bool { return r.Jobs != nil }) {
+			cols = append(cols,
+				jobsCol("jobs added", func(j *jobStats) float64 { return float64(j.Added) }),
+				jobsCol("stuck after drain", func(j *jobStats) float64 { return float64(j.PendingAfterDrain + j.LagAfterDrain) }),
+				jobsCol("max lag", func(j *jobStats) float64 { return float64(j.MaxLag) }),
+			)
+		}
+		if has(func(r result) bool { return r.VLLM != nil }) {
+			cols = append(cols,
+				vllmCol("vLLM wait max", 0, func(v *vllmStats) float64 { return v.MaxWaiting }),
+				vllmCol("vLLM wait mean", 1, func(v *vllmStats) float64 { return v.MeanWaiting }),
+				vllmCol("vLLM run max", 0, func(v *vllmStats) float64 { return v.MaxRunning }),
+				vllmCol("pod wait max", 0, func(v *vllmStats) float64 { return v.MaxPodWaiting }),
+			)
+		}
+		cols = append(cols,
+			appCol("max replicas", 0, func(d *deploymentStats) float64 { return float64(d.MaxReady) }),
+			appCol("t→max s", 0, func(d *deploymentStats) float64 { return d.TimeToMaxSec }),
+			appCol("pod-s load", 0, func(d *deploymentStats) float64 { return d.PodSecondsLoad }),
+			appCol("pod-s tail", 0, func(d *deploymentStats) float64 { return d.PodSecondsTail }),
+			column{header: "total pod-s load", get: func(r result) (float64, bool) {
+				var sum float64
+				found := false
+				for _, name := range servingDeployments {
+					if d := r.Deployments[name]; d != nil {
+						sum += d.PodSecondsLoad
+						found = true
+					}
+				}
+				return sum, found
+			}},
+		)
+		if has(func(r result) bool { return r.MaxHPACPU != nil }) {
+			cols = append(cols, column{header: "max HPA CPU %", get: func(r result) (float64, bool) {
+				if r.MaxHPACPU == nil {
+					return 0, false
+				}
+				return *r.MaxHPACPU, true
+			}})
+		}
+
+		fmt.Fprintf(w, "## %s: %s (median (min–max) over runs; replica columns are the row's app)\n\n", exp, fam)
+		header := []string{"variant", "profile", "app", "runs"}
+		for _, c := range cols {
+			header = append(header, c.header)
+		}
 		fmt.Fprintf(w, "| %s |\n|%s\n", strings.Join(header, " | "), strings.Repeat("---|", len(header)))
-		for _, k := range loadKeys {
+		for _, k := range fkeys {
 			rs := groups[k]
-			col := func(get func(r result) (float64, bool)) []float64 {
+			row := []string{k.variant, k.profile, rs[0].app(), strconv.Itoa(len(rs))}
+			for _, c := range cols {
 				var v []float64
 				for _, r := range rs {
-					if x, ok := get(r); ok {
+					if x, ok := c.get(r); ok {
 						v = append(v, x)
 					}
 				}
-				return v
+				row = append(row, cell(v, c.decimals))
 			}
-			sum := func(get func(s *loadSummary) float64) []float64 {
-				return col(func(r result) (float64, bool) { return get(r.Summary), true })
-			}
-			dep := func(get func(d *deploymentStats) float64) []float64 {
-				return col(func(r result) (float64, bool) {
-					d := r.Deployments[targetDeployment]
-					if d == nil {
-						return 0, false
-					}
-					return get(d), true
-				})
-			}
-			row := []string{k.variant, k.profile, strconv.Itoa(len(rs)), cell(sum(func(s *loadSummary) float64 { return float64(s.OK) }), 0)}
-			for _, cls := range classes {
-				row = append(row, cell(sum(func(s *loadSummary) float64 { return float64(s.Errors[cls]) }), 0))
-			}
-			row = append(row,
-				cell(sum(func(s *loadSummary) float64 { return s.P50Ms }), 0),
-				cell(sum(func(s *loadSummary) float64 { return s.P95Ms }), 0),
-				cell(sum(func(s *loadSummary) float64 { return s.P99Ms }), 0),
-				cell(dep(func(d *deploymentStats) float64 { return float64(d.MaxReady) }), 0),
-				cell(dep(func(d *deploymentStats) float64 { return d.TimeToMaxSec }), 0),
-				cell(dep(func(d *deploymentStats) float64 { return d.PodSecondsLoad }), 0),
-				cell(dep(func(d *deploymentStats) float64 { return d.PodSecondsTail }), 0),
-				cell(col(func(r result) (float64, bool) {
-					if r.MaxHPACPU == nil {
-						return 0, false
-					}
-					return *r.MaxHPACPU, true
-				}), 0),
-			)
 			fmt.Fprintf(w, "| %s |\n", strings.Join(row, " | "))
 		}
-		if len(classes) < len(errorClasses) {
-			fmt.Fprintf(w, "\nError classes without a column were 0 in every run.\n")
+		fmt.Fprintln(w)
+		if len(shown) < len(errorClasses) {
+			fmt.Fprintln(w, "Error classes without a column were 0 in every run of this table.")
+		}
+		fmt.Fprintf(w, "P50/P95/P99 ms count 200 OK only.")
+		if burst {
+			fmt.Fprintf(w, " \"all\" counts every request, errors included.")
+		}
+		if steady {
+			fmt.Fprintf(w, " \"≥35s\" columns use only requests that started at t ≥ 35 s (load start = 0).")
+		}
+		fmt.Fprintf(w, "\ntotal pod-s load = ready pod-seconds during the load of %s (whichever the variant runs).\n", strings.Join(servingDeployments, " + "))
+		if has(func(r result) bool { return r.Chaos != nil }) {
+			fmt.Fprintln(w)
+			for _, k := range fkeys {
+				for _, r := range groups[k] {
+					if c := r.Chaos; c != nil {
+						if c.Error != "" {
+							fmt.Fprintf(w, "- %s %s run-%s: no pod removed: %s\n", k.variant, k.profile, r.Run, c.Error)
+							continue
+						}
+						fmt.Fprintf(w, "- %s %s run-%s: %s %s at t=%.0fs\n", k.variant, k.profile, r.Run, c.Mode, c.Pod, c.OffsetSec)
+					}
+				}
+			}
 		}
 		fmt.Fprintln(w)
 	}
 
 	if len(coldKeys) > 0 {
-		fmt.Fprintf(w, "## %s: coldstart (one request after %s rests at its floor for 10 s)\n\n", exp, targetDeployment)
+		fmt.Fprintf(w, "## %s: coldstart (one request after the app rests at its floor for 10 s)\n\n", exp)
 		fmt.Fprintf(w, "| variant | run | N | latencies ms | statuses | median ms |\n|---|---|---|---|---|---|\n")
 		for _, k := range coldKeys {
 			for _, r := range groups[k] {

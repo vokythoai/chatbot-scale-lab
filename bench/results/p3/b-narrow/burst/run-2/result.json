@@ -1,0 +1,90 @@
+{
+  "exp": "p3",
+  "variant": "b-narrow",
+  "profile": "burst",
+  "run": "2",
+  "loadStartMs": 1796813411318,
+  "loadEndMs": 1796813471326,
+  "tailEndMs": 1796813487865,
+  "summary": {
+    "ok": 231,
+    "cacheHits": 0,
+    "errors": {
+      "client_timeout": 0,
+      "conn_error": 0,
+      "http_400": 0,
+      "http_429": 0,
+      "http_502": 0,
+      "http_503": 0,
+      "http_504": 0,
+      "http_other": 0,
+      "stream_error": 0
+    },
+    "p50Ms": 12245,
+    "p95Ms": 17318,
+    "p99Ms": 18417,
+    "ttftP50Ms": 11309,
+    "ttftP99Ms": 17440,
+    "resetStreams": 0,
+    "duplicateStreams": 0
+  },
+  "deployments": {
+    "floci": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.883,
+      "podSecondsLoad": 60.007999999999996,
+      "podSecondsTail": 16.538999999999998
+    },
+    "mock-vllm": {
+      "maxReady": 2,
+      "timeToMaxSec": 1.883,
+      "podSecondsLoad": 120.01599999999999,
+      "podSecondsTail": 33.077999999999996
+    },
+    "postgres": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.883,
+      "podSecondsLoad": 60.007999999999996,
+      "podSecondsTail": 16.538999999999998
+    },
+    "prometheus": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.883,
+      "podSecondsLoad": 60.007999999999996,
+      "podSecondsTail": 16.538999999999998
+    },
+    "rag-worker": {
+      "maxReady": 10,
+      "timeToMaxSec": 76.547,
+      "podSecondsLoad": 128.041,
+      "podSecondsTail": 136.349
+    },
+    "redis": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.883,
+      "podSecondsLoad": 60.007999999999996,
+      "podSecondsTail": 16.538999999999998
+    },
+    "ws-gateway": {
+      "maxReady": 2,
+      "timeToMaxSec": 1.883,
+      "podSecondsLoad": 120.01599999999999,
+      "podSecondsTail": 33.077999999999996
+    }
+  },
+  "jobs": {
+    "added": 326,
+    "addedInRange": 326,
+    "pendingAfterDrain": 0,
+    "lagAfterDrain": 0,
+    "drainSec": 15.1,
+    "maxLag": 88,
+    "maxPending": 64
+  },
+  "vllm": {
+    "maxWaiting": 48,
+    "meanWaiting": 8.64516129032258,
+    "maxRunning": 12,
+    "maxPodWaiting": 25
+  }
+}

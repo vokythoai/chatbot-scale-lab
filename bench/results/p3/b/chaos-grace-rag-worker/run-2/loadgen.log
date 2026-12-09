@@ -1,0 +1,28 @@
+🚀 Chatbot LoadGen -> http://localhost:8080/chat (Host="chat.local") | peak_users=48 | ramp=25s | duration=1m10s
+  [t= 5s] active_users=10 | ok=0 (cache=0) | 429=0 | 400=0 | err=0
+  [t=10s] active_users=20 | ok=24 (cache=0) | 429=0 | 400=0 | err=0
+  [t=15s] active_users=29 | ok=72 (cache=0) | 429=0 | 400=0 | err=0
+  [t=20s] active_users=39 | ok=123 (cache=0) | 429=0 | 400=0 | err=0
+  [t=25s] active_users=48 | ok=171 (cache=0) | 429=0 | 400=0 | err=0
+  [t=30s] active_users=48 | ok=255 (cache=0) | 429=0 | 400=0 | err=0
+  [t=35s] active_users=48 | ok=347 (cache=0) | 429=0 | 400=0 | err=0
+  [t=40s] active_users=48 | ok=437 (cache=0) | 429=0 | 400=0 | err=0
+  [t=45s] active_users=48 | ok=543 (cache=0) | 429=0 | 400=0 | err=0
+  [t=50s] active_users=48 | ok=652 (cache=0) | 429=0 | 400=0 | err=0
+  [t=55s] active_users=48 | ok=762 (cache=0) | 429=0 | 400=0 | err=0
+  [t=60s] active_users=48 | ok=869 (cache=0) | 429=0 | 400=0 | err=0
+  [t=65s] active_users=48 | ok=974 (cache=0) | 429=0 | 400=0 | err=0
+  [t=70s] active_users= 1 | ok=1090 (cache=0) | 429=0 | 400=0 | err=0
+
+========== LOAD TEST SUMMARY ==========
+  200 OK        : 1090 (semantic cache hits: 0)
+  429 RateLimit : 0
+  400 Guardrail : 0
+  5xx / Timeout : 0
+  Total P50     : 2045 ms
+  Total P95     : 3462 ms
+  Total P99     : 4099 ms
+  SSE TTFT P50  : 1096 ms
+  SSE TTFT P99  : 3127 ms
+  Miss TTFT P99 : 3127 ms (n=1090)
+=======================================

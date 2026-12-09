@@ -1,0 +1,6 @@
+{
+  "maxWaiting": 9,
+  "meanWaiting": 1.9166666666666667,
+  "maxRunning": 41,
+  "maxPodWaiting": 6
+}

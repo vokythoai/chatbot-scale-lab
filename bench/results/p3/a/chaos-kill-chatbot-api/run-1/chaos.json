@@ -1,0 +1,1 @@
+{"mode":"chaos-kill","target":"chatbot-api","pod":"chatbot-api-5c9dc8c9bd-k52xv","node":"keda-chatbot-lab-worker2","atMs":1796812033283,"jobsHeld":10,"error":""}

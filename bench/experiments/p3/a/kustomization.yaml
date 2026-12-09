@@ -1,0 +1,17 @@
+# P3 variant a: Stage 02 (chatbot-api holds the client stream AND calls the model), answering in SSE
+# so its latency compares like with like against Stage 03's gateway stream.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../stages/02-keda-http-scale-to-zero/manifests.yaml
+patches:
+  - target:
+      group: apps
+      kind: Deployment
+      name: chatbot-api
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: ENABLE_SSE_DEFAULT
+          value: "true"

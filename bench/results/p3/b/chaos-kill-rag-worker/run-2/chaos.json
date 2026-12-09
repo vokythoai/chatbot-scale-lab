@@ -1,0 +1,1 @@
+{"mode":"chaos-kill","target":"rag-worker","pod":"rag-worker-7b9fdfcc9f-pv5pb","node":"keda-chatbot-lab-worker2","atMs":1796813041313,"jobsHeld":8,"error":""}

@@ -1,0 +1,99 @@
+{
+  "exp": "p3",
+  "variant": "b",
+  "profile": "chaos-kill-ws-gateway",
+  "run": "1",
+  "loadStartMs": 1796812423881,
+  "loadEndMs": 1796812493893,
+  "tailEndMs": 1796812500419,
+  "summary": {
+    "ok": 1043,
+    "cacheHits": 0,
+    "errors": {
+      "client_timeout": 0,
+      "conn_error": 17,
+      "http_400": 0,
+      "http_429": 0,
+      "http_502": 0,
+      "http_503": 0,
+      "http_504": 0,
+      "http_other": 0,
+      "stream_error": 11
+    },
+    "p50Ms": 2112,
+    "p95Ms": 3694,
+    "p99Ms": 4237,
+    "ttftP50Ms": 1162,
+    "ttftP99Ms": 3306,
+    "resetStreams": 0,
+    "duplicateStreams": 0
+  },
+  "deployments": {
+    "floci": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.669,
+      "podSecondsLoad": 70.012,
+      "podSecondsTail": 6.526
+    },
+    "mock-vllm": {
+      "maxReady": 8,
+      "timeToMaxSec": 1.669,
+      "podSecondsLoad": 560.096,
+      "podSecondsTail": 52.208
+    },
+    "postgres": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.669,
+      "podSecondsLoad": 70.012,
+      "podSecondsTail": 6.526
+    },
+    "prometheus": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.669,
+      "podSecondsLoad": 70.012,
+      "podSecondsTail": 6.526
+    },
+    "rag-worker": {
+      "maxReady": 8,
+      "timeToMaxSec": 42.12,
+      "podSecondsLoad": 322.25,
+      "podSecondsTail": 52.208
+    },
+    "redis": {
+      "maxReady": 1,
+      "timeToMaxSec": 1.669,
+      "podSecondsLoad": 70.012,
+      "podSecondsTail": 6.526
+    },
+    "ws-gateway": {
+      "maxReady": 2,
+      "timeToMaxSec": 1.669,
+      "podSecondsLoad": 140.024,
+      "podSecondsTail": 13.052
+    }
+  },
+  "jobs": {
+    "added": 1114,
+    "addedInRange": 1114,
+    "pendingAfterDrain": 0,
+    "lagAfterDrain": 0,
+    "drainSec": 4.3,
+    "maxLag": 30,
+    "maxPending": 45
+  },
+  "vllm": {
+    "maxWaiting": 6,
+    "meanWaiting": 1.4166666666666667,
+    "maxRunning": 40,
+    "maxPodWaiting": 3
+  },
+  "chaos": {
+    "mode": "chaos-kill",
+    "target": "ws-gateway",
+    "pod": "ws-gateway-74fd989589-vmfr9",
+    "node": "keda-chatbot-lab-worker",
+    "atMs": 1796812453767,
+    "offsetSec": 29.886,
+    "jobsHeld": 25
+  }
+}

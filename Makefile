@@ -5,7 +5,7 @@ SERVICES := mock-vllm chatbot-api ws-gateway rag-worker
 .PHONY: help cluster-up cluster-down install-keda build-images \
         infra stage-1 stage-2 stage-3 stage-4 stage-5 clean-stage \
         load-test load-test-stage-5 load-test-burst test-memory telemetry-bridge visualizer \
-        bench-p1 bench-p2 bench-sum
+        bench-p1 bench-p2 bench-p3 bench-sum
 
 help:
 	@echo "=== chatbot-scale-lab ==="
@@ -21,6 +21,7 @@ help:
 	@echo "  make load-test         Run gradual ramp-up load test (1 -> 48 users over 25s, total 55s)"
 	@echo "  make bench-p1          Run the Part 1 A/B matrix (CPU HPA 50% / 5% / fixed 6) into bench/results/p1"
 	@echo "  make bench-p2          Run the Part 2 A/B matrix (CPU HPA vs KEDA HTTP, cold start, burst) into bench/results/p2"
+	@echo "  make bench-p3          Run the Part 3 A/B matrix (Stage 02 vs 03: steady, pod kills, model-bound burst) into bench/results/p3"
 	@echo "  make bench-sum EXP=p1  Print the markdown result tables for one experiment"
 	@echo "  make load-test-stage-5 Run ramp-up load test with HMAC-signed identities for Stage 05 Memory/Guardrails"
 	@echo "  make load-test-burst   Run instant burst shock test (60 users at t=0s)"
@@ -120,6 +121,9 @@ bench-p1:
 
 bench-p2:
 	bench/p2.sh
+
+bench-p3:
+	bench/p3.sh
 
 EXP ?= p1
 bench-sum:
