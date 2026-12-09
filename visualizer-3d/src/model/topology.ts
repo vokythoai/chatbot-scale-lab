@@ -28,7 +28,7 @@ export interface TopoNode {
   /** Object name as it appears in the manifest (code style). */
   objectName: string;
   label: string;
-  /** One line under the label, e.g. `0–12 pods · 4 slots`. */
+  /** One line under the label, e.g. `0–10 pods · 8 slots`. */
   detail: string;
   role: Role;
   region: string | null;
@@ -100,6 +100,8 @@ export interface VllmParams {
 export interface ApiParams {
   node: string;
   maxInflight: number;
+  /** Simulated vector lookup held inside an API slot before the model call. */
+  ragLookupMs: number;
   semaphoreTimeoutSec: number;
   timing: PodTiming;
 }
@@ -231,14 +233,23 @@ const HPA_DEFAULT: HpaBehaviour = {
 };
 
 const VLLM_DEFAULTS = {
-  baseTtftMs: 350, // cmd/mock-vllm/main.go BASE_TTFT_MS default
-  tokenIntervalMs: 45, // cmd/mock-vllm/main.go TOKEN_INTERVAL_MS default
   prefillPerRunningMs: 90, // cmd/mock-vllm/main.go prefill += (running-1)*90ms
 };
 
+/** Stages 01–03 run the same fixed "ample backend" mock-vllm (identical in M1, M2 and M3). */
+const VLLM_FIXED_S1_3 = {
+  replicas: { min: 8, max: 8, initial: 8 }, // M1/M2/M3 replicas: 8 (8 × 6 batch slots >= 48 users)
+  maxBatch: 6, // M1/M2/M3 MAX_CONCURRENT_BATCH "6"
+  baseTtftMs: 250, // M1/M2/M3 BASE_TTFT_MS "250"
+  tokenIntervalMs: 25, // M1/M2/M3 TOKEN_INTERVAL_MS "25"
+  trigger: 'none (fixed replicas: 8)',
+  detail: '8 pods · 6 slots',
+  extraEnv: [['MODEL_LOAD_DELAY_SEC', '5']] as const, // M1/M2/M3 MODEL_LOAD_DELAY_SEC "5"
+};
+
 const T_API: PodTiming = { pendingSec: 1, creatingSec: 1 + 3, terminatingSec: 5 }; // readiness period 3s, preStop sleep 5
-const T_VLLM: PodTiming = { pendingSec: 1, creatingSec: 1 + 3, terminatingSec: 5 }; // readiness period 3s, preStop sleep 5
-const T_VLLM_S4: PodTiming = { pendingSec: 1, creatingSec: 1 + 5 + 2, terminatingSec: 5 }; // M4 MODEL_LOAD_DELAY_SEC 5 + startupProbe period 2
+// M1–M4 MODEL_LOAD_DELAY_SEC 5 + startupProbe period 2
+const T_VLLM_MODEL_LOAD: PodTiming = { pendingSec: 1, creatingSec: 1 + 5 + 2, terminatingSec: 5 };
 const T_VLLM_S5: PodTiming = { pendingSec: 1, creatingSec: 1 + 2, terminatingSec: 5 }; // M5 startupProbe period 2, no model load delay
 const T_WORKER: PodTiming = { pendingSec: 1, creatingSec: 1 + 5, terminatingSec: 3 }; // M3 readiness period 5, drains in-flight jobs
 const T_FIXED: PodTiming = { pendingSec: 1, creatingSec: 1 + 3, terminatingSec: 5 }; // fixed-size Deployments, readiness period 3s
@@ -246,7 +257,7 @@ const T_PAUSE: PodTiming = { pendingSec: 1, creatingSec: 1, terminatingSec: 1 };
 
 const WORKER_S3: WorkerParams = {
   node: 'rag-worker',
-  concurrency: 4, // M3 WORKER_CONCURRENCY "4"
+  concurrency: 8, // M3 WORKER_CONCURRENCY "8"
   ragLookupMs: 180, // cmd/rag-worker/main.go RAG_LOOKUP_MS default 180
   timing: T_WORKER,
 };
@@ -258,7 +269,7 @@ const REDIS_SCALER_S3 = {
   operator: 'keda-operator',
   stream: 'redis-stream',
   lagCount: 4, // M3 lagCount "4"
-  pelCount: 3, // M3 pendingEntriesCount "3"
+  pelCount: 6, // M3 pendingEntriesCount "6"
   pollingSec: 5, // M3 pollingInterval 5
   cooldownSec: 90, // M3 cooldownPeriod 90
   behaviour: HPA_DEFAULT,
@@ -441,31 +452,24 @@ const STAGE_1: StageTopology = {
       k8sKind: 'Deployment',
       objectName: 'chatbot-api',
       label: 'chatbot-api',
-      detail: '1–8 pods · 6 slots',
+      detail: '1–8 pods · 8 slots',
       role: 'compute',
       region: 'pool',
       grid: { x: X_B, z: Z_DATA },
       replicas: { min: 1, max: 8, initial: 1 }, // M1 HPA minReplicas 1, maxReplicas 8
-      slotsPerPod: 6, // M1 MAX_INFLIGHT "6"
+      slotsPerPod: 8, // M1 MAX_INFLIGHT "8"
       slotsSource: 'MAX_INFLIGHT',
       trigger: 'HPA on CPU, averageUtilization 50%',
       manifestRef: M1,
       used: true,
       liveApp: 'chatbot-api',
-      env: [['MAX_INFLIGHT', '6']],
+      env: [
+        ['MAX_INFLIGHT', '8'],
+        ['RAG_LOOKUP_MS', '180'],
+      ],
       facts: ['A request waits up to 8 s for a free slot, then gets 504 (cmd/chatbot-api/main.go).'],
     },
-    vllmNode({
-      stage: 1,
-      manifest: M1,
-      region: 'pool',
-      replicas: { min: 1, max: 1, initial: 1 }, // M1 replicas: 1
-      maxBatch: 4, // M1 MAX_CONCURRENT_BATCH "4"
-      baseTtftMs: 450, // M1 BASE_TTFT_MS "450"
-      tokenIntervalMs: VLLM_DEFAULTS.tokenIntervalMs,
-      trigger: 'none (fixed replicas: 1)',
-      detail: '1 pod · 4 slots',
-    }),
+    vllmNode({ stage: 1, manifest: M1, region: 'pool', ...VLLM_FIXED_S1_3 }),
     redisIdle('pool'),
     prometheusNode('pool', false, X_C),
     {
@@ -533,14 +537,14 @@ const STAGE_1: StageTopology = {
   flow: {
     type: 'direct',
     entry: 'svc-entry',
-    api: { node: 'chatbot-api', maxInflight: 6, semaphoreTimeoutSec: 8, timing: T_API },
+    api: { node: 'chatbot-api', maxInflight: 8, ragLookupMs: 180, semaphoreTimeoutSec: 8, timing: T_API }, // M1 MAX_INFLIGHT "8", RAG_LOOKUP_MS "180"
     vllm: {
       node: 'mock-vllm',
-      maxBatch: 4,
-      baseTtftMs: 450,
-      tokenIntervalMs: VLLM_DEFAULTS.tokenIntervalMs,
+      maxBatch: VLLM_FIXED_S1_3.maxBatch,
+      baseTtftMs: VLLM_FIXED_S1_3.baseTtftMs,
+      tokenIntervalMs: VLLM_FIXED_S1_3.tokenIntervalMs,
       prefillPerRunningMs: VLLM_DEFAULTS.prefillPerRunningMs,
-      timing: T_VLLM,
+      timing: T_VLLM_MODEL_LOAD,
     },
   },
   scalers: [
@@ -618,21 +622,12 @@ const STAGE_2: StageTopology = {
       liveApp: 'chatbot-api',
       env: [
         ['MAX_INFLIGHT', '8'],
+        ['RAG_LOOKUP_MS', '180'],
         ['scaledownPeriod', '60'],
       ],
       facts: ['A request waits up to 8 s for a free slot, then gets 504 (cmd/chatbot-api/main.go).'],
     },
-    vllmNode({
-      stage: 2,
-      manifest: M2,
-      region: 'pool',
-      replicas: { min: 2, max: 2, initial: 2 }, // M2 replicas: 2
-      maxBatch: 6, // M2 MAX_CONCURRENT_BATCH "6"
-      baseTtftMs: VLLM_DEFAULTS.baseTtftMs,
-      tokenIntervalMs: VLLM_DEFAULTS.tokenIntervalMs,
-      trigger: 'none (fixed replicas: 2)',
-      detail: '2 pods · 6 slots',
-    }),
+    vllmNode({ stage: 2, manifest: M2, region: 'pool', ...VLLM_FIXED_S1_3 }),
     redisIdle('pool'),
     prometheusNode('pool', false, X_C),
     {
@@ -679,14 +674,14 @@ const STAGE_2: StageTopology = {
     type: 'direct',
     entry: 'interceptor',
     interceptor: 'interceptor',
-    api: { node: 'chatbot-api', maxInflight: 8, semaphoreTimeoutSec: 8, timing: T_API },
+    api: { node: 'chatbot-api', maxInflight: 8, ragLookupMs: 180, semaphoreTimeoutSec: 8, timing: T_API }, // M2 MAX_INFLIGHT "8", RAG_LOOKUP_MS "180"
     vllm: {
       node: 'mock-vllm',
-      maxBatch: 6,
-      baseTtftMs: VLLM_DEFAULTS.baseTtftMs,
-      tokenIntervalMs: VLLM_DEFAULTS.tokenIntervalMs,
+      maxBatch: VLLM_FIXED_S1_3.maxBatch,
+      baseTtftMs: VLLM_FIXED_S1_3.baseTtftMs,
+      tokenIntervalMs: VLLM_FIXED_S1_3.tokenIntervalMs,
       prefillPerRunningMs: VLLM_DEFAULTS.prefillPerRunningMs,
-      timing: T_VLLM,
+      timing: T_VLLM_MODEL_LOAD,
     },
   },
   scalers: [
@@ -761,19 +756,19 @@ function workerNode(region: string, manifestRef: string): TopoNode {
     k8sKind: 'Deployment',
     objectName: 'rag-worker',
     label: 'rag-worker',
-    detail: '0–12 pods · 4 slots',
+    detail: '0–10 pods · 8 slots',
     role: 'compute',
     region,
     grid: { x: X_C, z: Z_DATA },
-    replicas: { min: 0, max: 12, initial: 0 }, // M3 ScaledObject minReplicaCount 0, maxReplicaCount 12
+    replicas: { min: 0, max: 10, initial: 0 }, // M3 ScaledObject minReplicaCount 0, maxReplicaCount 10
     slotsPerPod: WORKER_S3.concurrency,
     slotsSource: 'WORKER_CONCURRENCY',
-    trigger: 'KEDA redis-streams: lagCount 4, pendingEntriesCount 3',
+    trigger: 'KEDA redis-streams: lagCount 4, pendingEntriesCount 6',
     manifestRef,
     used: true,
     liveApp: 'rag-worker',
     env: [
-      ['WORKER_CONCURRENCY', '4'],
+      ['WORKER_CONCURRENCY', '8'],
       ['RAG_LOOKUP_MS', '180'],
     ],
     facts: ['A worker slot is held for the RAG lookup and the whole model call.'],
@@ -787,12 +782,12 @@ function redisScalerNode(manifestRef: string, z: number): TopoNode {
     k8sKind: 'ScaledObject (redis-streams)',
     objectName: 'rag-worker-redis-scaler',
     label: 'redis-streams',
-    detail: 'KEDA · lag 4 · PEL 3',
+    detail: 'KEDA · lag 4 · PEL 6',
     role: 'control',
     region: 'control',
     grid: { x: X_B, z },
     labelSide: 'back',
-    trigger: 'lagCount 4, activationLagCount 0, pendingEntriesCount 3',
+    trigger: 'lagCount 4, activationLagCount 0, pendingEntriesCount 6',
     manifestRef,
     used: true,
     env: [
@@ -935,21 +930,11 @@ const STAGE_3: StageTopology = {
     gatewayNode('pool', M3),
     streamNode('pool', M3),
     workerNode('pool', M3),
-    vllmNode({
-      stage: 3,
-      manifest: M3,
-      region: 'pool',
-      replicas: { min: 2, max: 2, initial: 2 }, // M3 replicas: 2
-      maxBatch: 6, // M3 MAX_CONCURRENT_BATCH "6"
-      baseTtftMs: VLLM_DEFAULTS.baseTtftMs,
-      tokenIntervalMs: VLLM_DEFAULTS.tokenIntervalMs,
-      trigger: 'none (fixed replicas: 2)',
-      detail: '2 pods · 6 slots',
-    }),
+    vllmNode({ stage: 3, manifest: M3, region: 'pool', ...VLLM_FIXED_S1_3 }),
     pubsubNode('pool', M3),
     prometheusNode('pool', false),
     redisScalerNode(M3, Z_CONTROL),
-    kedaOperatorNode('rag-worker 0 ↔ 12', `${M3} · ${MAKE_KEDA}`, Z_CONTROL),
+    kedaOperatorNode('rag-worker 0 ↔ 10', `${M3} · ${MAKE_KEDA}`, Z_CONTROL),
   ],
   edges: [
     ...queueEdges('ws-gateway'),
@@ -965,11 +950,11 @@ const STAGE_3: StageTopology = {
     worker: WORKER_S3,
     vllm: {
       node: 'mock-vllm',
-      maxBatch: 6,
-      baseTtftMs: VLLM_DEFAULTS.baseTtftMs,
-      tokenIntervalMs: VLLM_DEFAULTS.tokenIntervalMs,
+      maxBatch: VLLM_FIXED_S1_3.maxBatch,
+      baseTtftMs: VLLM_FIXED_S1_3.baseTtftMs,
+      tokenIntervalMs: VLLM_FIXED_S1_3.tokenIntervalMs,
       prefillPerRunningMs: VLLM_DEFAULTS.prefillPerRunningMs,
-      timing: T_VLLM,
+      timing: T_VLLM_MODEL_LOAD,
     },
   },
   scalers: [REDIS_SCALER_S3],
@@ -1110,7 +1095,7 @@ const STAGE_4: StageTopology = {
       baseTtftMs: 250,
       tokenIntervalMs: 25,
       prefillPerRunningMs: VLLM_DEFAULTS.prefillPerRunningMs,
-      timing: T_VLLM_S4,
+      timing: T_VLLM_MODEL_LOAD,
     },
     pause: { node: 'pause-pods', replicas: 2, timing: T_PAUSE },
   },
@@ -1382,7 +1367,7 @@ export function resolveFocus(stage: StageNumber, focus: string | null): string |
   return topo.legacyFocus[focus] ?? null;
 }
 
-/** Human-readable replica range, e.g. `0–12`, `2 (fixed)`. */
+/** Human-readable replica range, e.g. `0–10`, `8 (fixed)`. */
 export function replicaRange(node: TopoNode): string | null {
   const r = node.replicas;
   if (!r) return null;

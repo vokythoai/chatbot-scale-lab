@@ -592,10 +592,16 @@ export class SimModel {
         this.apiWaitN--;
         this.apiBusy++;
         this.rHold[r] |= H_API;
-        this.setPhase(r, P_VLLM_WAIT);
-        this.qVllm.push(r, this.rGen[r]);
-        this.vllmWaitN++;
-        this.fire(this.pToVllm);
+        if (flow.api.ragLookupMs > 0) {
+          // cmd/chatbot-api: the RAG lookup runs inside the slot, before the model call.
+          this.setPhase(r, P_RAG);
+          this.rDue[r] = t + flow.api.ragLookupMs / 1000;
+        } else {
+          this.setPhase(r, P_VLLM_WAIT);
+          this.qVllm.push(r, this.rGen[r]);
+          this.vllmWaitN++;
+          this.fire(this.pToVllm);
+        }
       }
     } else {
       const workerCap = (this.workerPods?.ready() ?? 0) * flow.worker.concurrency;
@@ -660,6 +666,8 @@ export class SimModel {
       } else if (ph === P_API_WAIT) {
         this.apiWaitN--;
         this.markFail(flow.api.node);
+      } else if (ph === P_RAG) {
+        this.markFail(flow.api.node);
       } else if (ph === P_VLLM_WAIT) {
         this.vllmWaitN--;
         this.markFail(this.vllm.node);
@@ -717,9 +725,11 @@ export class SimModel {
         const ready = Math.max(1, pods.ready());
         const flow = this.topo.flow;
         const maxInflight = flow.type === 'direct' ? flow.api.maxInflight : 1;
-        // chatbot_cpu_simulated_ratio = 0.11 + inflight/maxInflight × 0.04 (cmd/chatbot-api/main.go)
-        const inflightPerPod = (this.apiBusy + this.apiWaitN) / ready;
-        const cpuPct = (0.11 + Math.min(1, inflightPerPod / maxInflight) * 0.04) * 100;
+        // HPA reads metrics-server CPU against the 200m request (M1), not the chatbot_cpu_simulated_ratio
+        // gauge. The I/O-bound pod measured 3–4% in the stage-01 benchmark runs: ~3% idle, ~4% with
+        // every MAX_INFLIGHT slot busy.
+        const slotsBusyPerPod = this.apiBusy / ready;
+        const cpuPct = 3 + Math.min(1, slotsBusyPerPod / maxInflight);
         if (t >= s.nextSync) {
           s.nextSync = t + p.behaviour.syncSec;
           this.fire(s.signalPath);
@@ -729,7 +739,7 @@ export class SimModel {
         }
         s.note = `CPU ${Math.round(cpuPct)}% < ${p.cpuTargetPct}% target`;
         s.facts = [
-          ['Modelled CPU', `${Math.round(cpuPct)}% of request (chatbot_cpu_simulated_ratio)`],
+          ['Modelled CPU', `${Math.round(cpuPct)}% of the 200m request (metrics-server; measured 3–4%)`],
           ['Target', `${p.cpuTargetPct}% average utilization`],
           ['Decision', cpuPct < p.cpuTargetPct ? 'below target, no scale-up' : 'above target'],
         ];
