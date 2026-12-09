@@ -21,30 +21,43 @@ import (
 
 // LiveTelemetry matches the contract expected by visualizer-3d when switched to LIVE K8S mode.
 type LiveTelemetry struct {
-	Connected       bool       `json:"connected"`
-	Timestamp       int64      `json:"timestamp"`
-	Namespace       string     `json:"namespace"`
-	ActiveStage     int        `json:"activeStage"`
-	QueueDepth      int        `json:"queueDepth"`
-	VllmWaiting     float64    `json:"vllmWaiting"`
-	VllmRunning     float64    `json:"vllmRunning"`
-	VllmKVCache     float64    `json:"vllmKvCache"`
-	VllmTTFTMs      float64    `json:"vllmTtftMs"`
-	InflightUsers   float64    `json:"inflightUsers"`
-	AvgPodCPUPerc   float64    `json:"avgPodCpuPerc"`
-	DesiredReplicas int        `json:"desiredReplicas"`
-	PausePodsActive int        `json:"pausePodsActive"`
-	PausePodsEvict  int        `json:"pausePodsPending"`
-	CacheHitRate    float64    `json:"cacheHitRate"`
-	BlockedCount    float64    `json:"blockedCount"`
-	RateLimitCount  float64    `json:"rateLimitCount"`
-	Pods            []PodState `json:"pods"`
+	Connected       bool          `json:"connected"`
+	Timestamp       int64         `json:"timestamp"`
+	Namespace       string        `json:"namespace"`
+	ActiveStage     int           `json:"activeStage"`
+	QueueDepth      int           `json:"queueDepth"`
+	StreamLag       int           `json:"streamLag"`
+	StreamPending   int           `json:"streamPending"`
+	VllmWaiting     float64       `json:"vllmWaiting"`
+	VllmRunning     float64       `json:"vllmRunning"`
+	VllmKVCache     float64       `json:"vllmKvCache"`
+	VllmTTFTMs      float64       `json:"vllmTtftMs"`
+	InflightUsers   float64       `json:"inflightUsers"`
+	APIInflight     float64       `json:"apiInflight"`
+	GatewayStreams  float64       `json:"gatewayStreams"`
+	WorkerActive    float64       `json:"workerActiveJobs"`
+	AvgPodCPUPerc   float64       `json:"avgPodCpuPerc"`
+	DesiredReplicas int           `json:"desiredReplicas"`
+	PausePodsActive int           `json:"pausePodsActive"`
+	PausePodsEvict  int           `json:"pausePodsPending"`
+	CacheHitRate    float64       `json:"cacheHitRate"`
+	BlockedCount    float64       `json:"blockedCount"`
+	RateLimitCount  float64       `json:"rateLimitCount"`
+	Pods            []PodState    `json:"pods"`
+	Deployments     []DeployState `json:"deployments"`
 }
 
 type PodState struct {
 	Name  string `json:"name"`
 	Role  string `json:"role"`
 	Phase string `json:"phase"`
+}
+
+// DeployState is the desired and ready replica count of one Deployment in the namespace.
+type DeployState struct {
+	Name    string `json:"name"`
+	Desired int    `json:"desired"`
+	Ready   int    `json:"ready"`
 }
 
 func safeFloat(v float64) float64 {
@@ -168,6 +181,7 @@ func collectSnapshot(ns, promURL, streamName, groupName string, rdb *redis.Clien
 		Namespace:   ns,
 		ActiveStage: 1,
 		Pods:        []PodState{},
+		Deployments: []DeployState{},
 	}
 
 	// 1. Poll Pods via kubectl (dedicated context)
@@ -267,6 +281,34 @@ func collectSnapshot(ns, promURL, streamName, groupName string, rdb *redis.Clien
 		}
 	}
 
+	// Desired and ready replicas per Deployment, so the visualizer can show scale-up in progress.
+	if out.Connected {
+		if raw, err := exec.CommandContext(k8sCtx, "kubectl", "get", "deployments", "-n", ns, "-o", "json").Output(); err == nil {
+			var list struct {
+				Items []struct {
+					Metadata struct {
+						Name string `json:"name"`
+					} `json:"metadata"`
+					Spec struct {
+						Replicas *int `json:"replicas"`
+					} `json:"spec"`
+					Status struct {
+						ReadyReplicas int `json:"readyReplicas"`
+					} `json:"status"`
+				} `json:"items"`
+			}
+			if json.Unmarshal(raw, &list) == nil {
+				for _, d := range list.Items {
+					desired := 1
+					if d.Spec.Replicas != nil {
+						desired = *d.Spec.Replicas
+					}
+					out.Deployments = append(out.Deployments, DeployState{Name: d.Metadata.Name, Desired: desired, Ready: d.Status.ReadyReplicas})
+				}
+			}
+		}
+	}
+
 	// 2. Poll true Redis Streams consumer-group lag + pending count (NOT monotonic XLEN!)
 	redisCtx, redisCancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer redisCancel()
@@ -277,6 +319,8 @@ func collectSnapshot(ns, promURL, streamName, groupName string, rdb *redis.Clien
 				if lag < 0 {
 					lag = 0
 				}
+				out.StreamLag = int(lag)
+				out.StreamPending = int(g.Pending)
 				out.QueueDepth = int(lag + g.Pending)
 				break
 			}
@@ -300,6 +344,7 @@ func collectSnapshot(ns, promURL, streamName, groupName string, rdb *redis.Clien
 		"ratelimit": `sum(rate(chatbot_ratelimited_total[1m]))`,
 		"hits":      `sum(rate(chatbot_semantic_cache_hits_total[1m]))`,
 		"total":     `sum(rate(chatbot_requests_total[1m]))`,
+		"workers":   `sum(rag_worker_active_jobs) or vector(0)`,
 	}
 
 	resCh := make(chan promRes, len(queries))
@@ -324,6 +369,9 @@ func collectSnapshot(ns, promURL, streamName, groupName string, rdb *redis.Clien
 	out.VllmKVCache = vals["kv"]
 	out.VllmTTFTMs = vals["ttft"]
 	out.InflightUsers = vals["inflight"] + vals["streams"]
+	out.APIInflight = vals["inflight"]
+	out.GatewayStreams = vals["streams"]
+	out.WorkerActive = vals["workers"]
 	out.AvgPodCPUPerc = vals["cpu"]
 	out.BlockedCount = vals["blocked"]
 	out.RateLimitCount = vals["ratelimit"]

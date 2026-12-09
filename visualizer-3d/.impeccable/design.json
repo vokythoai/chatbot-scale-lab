@@ -1,0 +1,1484 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T03:26:54.288423+00:00",
+  "title": "Design System: Chatbot Scale Lab · stage diagrams",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#f4f6f8",
+        "tonalRamp": [
+          "#3d3e3e",
+          "#6e6f70",
+          "#9fa0a1",
+          "#cfd1d3",
+          "#f7f8fa",
+          "#fafafc",
+          "#fcfdfd",
+          "#fefefe"
+        ],
+        "theme": "light"
+      },
+      "grid": {
+        "role": "neutral",
+        "displayName": "Grid",
+        "canonical": "#e3e7ec",
+        "tonalRamp": [
+          "#393a3b",
+          "#66686a",
+          "#949699",
+          "#c1c4c9",
+          "#eaedf1",
+          "#f1f3f6",
+          "#f8f9fa",
+          "#fcfdfd"
+        ],
+        "theme": "light"
+      },
+      "plate-cluster": {
+        "role": "neutral",
+        "displayName": "Plate Cluster",
+        "canonical": "#eceff3",
+        "tonalRamp": [
+          "#3b3c3d",
+          "#6a6c6d",
+          "#999b9e",
+          "#c9cbcf",
+          "#f1f3f6",
+          "#f6f7f9",
+          "#fafbfc",
+          "#fdfdfe"
+        ],
+        "theme": "light"
+      },
+      "plate-control": {
+        "role": "neutral",
+        "displayName": "Plate Control",
+        "canonical": "#e7eaef",
+        "tonalRamp": [
+          "#3a3a3c",
+          "#68696c",
+          "#96989b",
+          "#c4c7cb",
+          "#edeff3",
+          "#f3f4f7",
+          "#f9fafb",
+          "#fdfdfd"
+        ],
+        "theme": "light"
+      },
+      "plate-namespace": {
+        "role": "neutral",
+        "displayName": "Plate Namespace",
+        "canonical": "#f9fafb",
+        "tonalRamp": [
+          "#3e3e3f",
+          "#707071",
+          "#a2a2a3",
+          "#d4d4d5",
+          "#fafbfc",
+          "#fcfcfd",
+          "#fefefe",
+          "#fefeff"
+        ],
+        "theme": "light"
+      },
+      "plate-pool": {
+        "role": "neutral",
+        "displayName": "Plate Pool",
+        "canonical": "#eff2f6",
+        "tonalRamp": [
+          "#3c3c3e",
+          "#6c6d6f",
+          "#9b9da0",
+          "#cbced1",
+          "#f3f5f8",
+          "#f7f8fa",
+          "#fbfcfd",
+          "#fdfefe"
+        ],
+        "theme": "light"
+      },
+      "plate-side": {
+        "role": "neutral",
+        "displayName": "Plate Side",
+        "canonical": "#d5dbe2",
+        "tonalRamp": [
+          "#353738",
+          "#606366",
+          "#8a8e93",
+          "#b5bac0",
+          "#e0e4e9",
+          "#eaedf0",
+          "#f4f6f8",
+          "#fbfbfc"
+        ],
+        "theme": "light"
+      },
+      "plate-border": {
+        "role": "neutral",
+        "displayName": "Plate Border",
+        "canonical": "#b9c3ce",
+        "tonalRamp": [
+          "#2e3134",
+          "#53585d",
+          "#787f86",
+          "#9da6af",
+          "#cad2da",
+          "#dce1e6",
+          "#eef0f3",
+          "#f8f9fa"
+        ],
+        "theme": "light"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#17202b",
+        "tonalRamp": [
+          "#06080b",
+          "#0a0e13",
+          "#0f151c",
+          "#141b25",
+          "#515860",
+          "#8b9095",
+          "#c5c7ca",
+          "#e8e9ea"
+        ],
+        "theme": "light"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#4b5866",
+        "tonalRamp": [
+          "#13161a",
+          "#22282e",
+          "#313942",
+          "#404b57",
+          "#78828c",
+          "#a5acb2",
+          "#d2d5d9",
+          "#edeef0"
+        ],
+        "theme": "light"
+      },
+      "body-top": {
+        "role": "neutral",
+        "displayName": "Body Top",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#404040",
+          "#737373",
+          "#a6a6a6",
+          "#d9d9d9",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff"
+        ],
+        "theme": "light"
+      },
+      "body-front": {
+        "role": "neutral",
+        "displayName": "Body Front",
+        "canonical": "#e7ebef",
+        "tonalRamp": [
+          "#3a3b3c",
+          "#686a6c",
+          "#96999b",
+          "#c4c8cb",
+          "#edf0f3",
+          "#f3f5f7",
+          "#f9fafb",
+          "#fdfdfd"
+        ],
+        "theme": "light"
+      },
+      "body-right": {
+        "role": "neutral",
+        "displayName": "Body Right",
+        "canonical": "#d5dbe2",
+        "tonalRamp": [
+          "#353738",
+          "#606366",
+          "#8a8e93",
+          "#b5bac0",
+          "#e0e4e9",
+          "#eaedf0",
+          "#f4f6f8",
+          "#fbfbfc"
+        ],
+        "theme": "light"
+      },
+      "role-external": {
+        "role": "secondary",
+        "displayName": "Role External",
+        "canonical": "#5b6878",
+        "tonalRamp": [
+          "#171a1e",
+          "#292f36",
+          "#3b444e",
+          "#4d5866",
+          "#848e9a",
+          "#adb4bc",
+          "#d6d9dd",
+          "#eff0f2"
+        ],
+        "theme": "light"
+      },
+      "role-ingress": {
+        "role": "primary",
+        "displayName": "Role Ingress",
+        "canonical": "#2563eb",
+        "tonalRamp": [
+          "#09193b",
+          "#112d6a",
+          "#184099",
+          "#1f54c8",
+          "#5c8af0",
+          "#92b1f5",
+          "#c8d8fa",
+          "#e9effd"
+        ],
+        "theme": "light"
+      },
+      "role-compute": {
+        "role": "secondary",
+        "displayName": "Role Compute",
+        "canonical": "#475569",
+        "tonalRamp": [
+          "#12151a",
+          "#20262f",
+          "#2e3744",
+          "#3c4859",
+          "#75808e",
+          "#a3aab4",
+          "#d1d4da",
+          "#edeef0"
+        ],
+        "theme": "light"
+      },
+      "role-data": {
+        "role": "secondary",
+        "displayName": "Role Data",
+        "canonical": "#0f766e",
+        "tonalRamp": [
+          "#041e1c",
+          "#073531",
+          "#0a4d48",
+          "#0d645e",
+          "#4b9892",
+          "#87bab6",
+          "#c3dddb",
+          "#e7f1f0"
+        ],
+        "theme": "light"
+      },
+      "role-model": {
+        "role": "secondary",
+        "displayName": "Role Model",
+        "canonical": "#b7860b",
+        "tonalRamp": [
+          "#2e2203",
+          "#523c05",
+          "#775707",
+          "#9c7209",
+          "#c9a448",
+          "#dbc285",
+          "#ede1c2",
+          "#f8f3e7"
+        ],
+        "theme": "light"
+      },
+      "role-control": {
+        "role": "secondary",
+        "displayName": "Role Control",
+        "canonical": "#4b5563",
+        "tonalRamp": [
+          "#131519",
+          "#22262d",
+          "#313740",
+          "#404854",
+          "#78808a",
+          "#a5aab1",
+          "#d2d4d8",
+          "#edeeef"
+        ],
+        "theme": "light"
+      },
+      "tint-external": {
+        "role": "secondary",
+        "displayName": "Tint External",
+        "canonical": "#eef1f4",
+        "tonalRamp": [
+          "#3c3c3d",
+          "#6b6c6e",
+          "#9b9d9f",
+          "#cacdcf",
+          "#f2f4f7",
+          "#f6f8fa",
+          "#fbfcfc",
+          "#fdfefe"
+        ],
+        "theme": "light"
+      },
+      "tint-ingress": {
+        "role": "primary",
+        "displayName": "Tint Ingress",
+        "canonical": "#e3ecfd",
+        "tonalRamp": [
+          "#393b3f",
+          "#666a72",
+          "#9499a4",
+          "#c1c9d7",
+          "#eaf1fe",
+          "#f1f6fe",
+          "#f8fafe",
+          "#fcfdff"
+        ],
+        "theme": "light"
+      },
+      "tint-compute": {
+        "role": "secondary",
+        "displayName": "Tint Compute",
+        "canonical": "#e9edf2",
+        "tonalRamp": [
+          "#3a3b3c",
+          "#696b6d",
+          "#979a9d",
+          "#c6c9ce",
+          "#eef2f5",
+          "#f4f6f8",
+          "#fafafc",
+          "#fdfdfe"
+        ],
+        "theme": "light"
+      },
+      "tint-data": {
+        "role": "secondary",
+        "displayName": "Tint Data",
+        "canonical": "#dcf1ee",
+        "tonalRamp": [
+          "#373c3c",
+          "#636c6b",
+          "#8f9d9b",
+          "#bbcdca",
+          "#e5f4f2",
+          "#eef8f6",
+          "#f6fcfb",
+          "#fcfefd"
+        ],
+        "theme": "light"
+      },
+      "tint-model": {
+        "role": "secondary",
+        "displayName": "Tint Model",
+        "canonical": "#f8efd2",
+        "tonalRamp": [
+          "#3e3c34",
+          "#706c5e",
+          "#a19b88",
+          "#d3cbb2",
+          "#faf3dd",
+          "#fcf7e8",
+          "#fdfbf4",
+          "#fefdfa"
+        ],
+        "theme": "light"
+      },
+      "tint-control": {
+        "role": "secondary",
+        "displayName": "Tint Control",
+        "canonical": "#eceef1",
+        "tonalRamp": [
+          "#3b3c3c",
+          "#6a6b6c",
+          "#999b9d",
+          "#c9cacd",
+          "#f1f2f4",
+          "#f6f6f8",
+          "#fafbfc",
+          "#fdfdfe"
+        ],
+        "theme": "light"
+      },
+      "status-saturated": {
+        "role": "tertiary",
+        "displayName": "Status Saturated",
+        "canonical": "#ea580c",
+        "tonalRamp": [
+          "#3a1603",
+          "#692805",
+          "#983908",
+          "#c74b0a",
+          "#ef8249",
+          "#f4ac86",
+          "#fad5c2",
+          "#fdeee7"
+        ],
+        "theme": "light"
+      },
+      "status-failing": {
+        "role": "tertiary",
+        "displayName": "Status Failing",
+        "canonical": "#dc2626",
+        "tonalRamp": [
+          "#370a0a",
+          "#631111",
+          "#8f1919",
+          "#bb2020",
+          "#e55c5c",
+          "#ee9292",
+          "#f6c9c9",
+          "#fce9e9"
+        ],
+        "theme": "light"
+      },
+      "status-text-saturated": {
+        "role": "tertiary",
+        "displayName": "Status Text Saturated",
+        "canonical": "#c2410c",
+        "tonalRamp": [
+          "#301003",
+          "#571d05",
+          "#7e2a08",
+          "#a5370a",
+          "#d17049",
+          "#e0a086",
+          "#f0d0c2",
+          "#f9ece7"
+        ],
+        "theme": "light"
+      },
+      "status-text-failing": {
+        "role": "tertiary",
+        "displayName": "Status Text Failing",
+        "canonical": "#b91c1c",
+        "tonalRamp": [
+          "#2e0707",
+          "#530d0d",
+          "#781212",
+          "#9d1818",
+          "#ca5555",
+          "#dc8e8e",
+          "#eec6c6",
+          "#f8e8e8"
+        ],
+        "theme": "light"
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Focus",
+        "canonical": "#2563eb",
+        "tonalRamp": [
+          "#09193b",
+          "#112d6a",
+          "#184099",
+          "#1f54c8",
+          "#5c8af0",
+          "#92b1f5",
+          "#c8d8fa",
+          "#e9effd"
+        ],
+        "theme": "light"
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Accent",
+        "canonical": "#1d4ed8",
+        "tonalRamp": [
+          "#071436",
+          "#0d2361",
+          "#13338c",
+          "#1942b8",
+          "#567ae2",
+          "#8ea6ec",
+          "#c6d3f5",
+          "#e8edfb"
+        ],
+        "theme": "light"
+      },
+      "edge-data": {
+        "role": "neutral",
+        "displayName": "Edge Data",
+        "canonical": "#334155",
+        "tonalRamp": [
+          "#0d1015",
+          "#171d26",
+          "#212a37",
+          "#2b3748",
+          "#667080",
+          "#99a0aa",
+          "#ccd0d4",
+          "#ebecee"
+        ],
+        "theme": "light"
+      },
+      "edge-control": {
+        "role": "neutral",
+        "displayName": "Edge Control",
+        "canonical": "#6b7785",
+        "tonalRamp": [
+          "#1b1e21",
+          "#30363c",
+          "#464d56",
+          "#5b6571",
+          "#9099a4",
+          "#b5bbc2",
+          "#dadde0",
+          "#f0f1f3"
+        ],
+        "theme": "light"
+      },
+      "dot-request": {
+        "role": "neutral",
+        "displayName": "Dot Request",
+        "canonical": "#1d4ed8",
+        "tonalRamp": [
+          "#071436",
+          "#0d2361",
+          "#13338c",
+          "#1942b8",
+          "#567ae2",
+          "#8ea6ec",
+          "#c6d3f5",
+          "#e8edfb"
+        ],
+        "theme": "light"
+      },
+      "dot-response": {
+        "role": "neutral",
+        "displayName": "Dot Response",
+        "canonical": "#0f766e",
+        "tonalRamp": [
+          "#041e1c",
+          "#073531",
+          "#0a4d48",
+          "#0d645e",
+          "#4b9892",
+          "#87bab6",
+          "#c3dddb",
+          "#e7f1f0"
+        ],
+        "theme": "light"
+      },
+      "dot-signal": {
+        "role": "neutral",
+        "displayName": "Dot Signal",
+        "canonical": "#4b5563",
+        "tonalRamp": [
+          "#131519",
+          "#22262d",
+          "#313740",
+          "#404854",
+          "#78808a",
+          "#a5aab1",
+          "#d2d4d8",
+          "#edeeef"
+        ],
+        "theme": "light"
+      },
+      "pod-pending": {
+        "role": "neutral",
+        "displayName": "Pod Pending",
+        "canonical": "#8b97a6",
+        "tonalRamp": [
+          "#23262a",
+          "#3f444b",
+          "#5a626c",
+          "#76808d",
+          "#a8b1bc",
+          "#c5cbd2",
+          "#e2e5e9",
+          "#f3f5f6"
+        ],
+        "theme": "light"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#404040",
+          "#737373",
+          "#a6a6a6",
+          "#d9d9d9",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff"
+        ],
+        "theme": "light"
+      },
+      "surface-2": {
+        "role": "neutral",
+        "displayName": "Surface 2",
+        "canonical": "#eef1f4",
+        "tonalRamp": [
+          "#3c3c3d",
+          "#6b6c6e",
+          "#9b9d9f",
+          "#cacdcf",
+          "#f2f4f7",
+          "#f6f8fa",
+          "#fbfcfc",
+          "#fdfefe"
+        ],
+        "theme": "light"
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "#d3d9e0",
+        "tonalRamp": [
+          "#353638",
+          "#5f6265",
+          "#898d92",
+          "#b3b8be",
+          "#dee2e8",
+          "#e9ecf0",
+          "#f4f6f7",
+          "#fbfbfc"
+        ],
+        "theme": "light"
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Border Strong",
+        "canonical": "#aab4bf",
+        "tonalRamp": [
+          "#2a2d30",
+          "#4c5156",
+          "#6e757c",
+          "#9099a2",
+          "#bfc7cf",
+          "#d4dadf",
+          "#eaecef",
+          "#f6f8f9"
+        ],
+        "theme": "light"
+      },
+      "sim-bg": {
+        "role": "neutral",
+        "displayName": "Sim Bg",
+        "canonical": "#e9edf2",
+        "tonalRamp": [
+          "#3a3b3c",
+          "#696b6d",
+          "#979a9d",
+          "#c6c9ce",
+          "#eef2f5",
+          "#f4f6f8",
+          "#fafafc",
+          "#fdfdfe"
+        ],
+        "theme": "light"
+      },
+      "dark-ground": {
+        "role": "neutral",
+        "displayName": "Dark Ground",
+        "canonical": "#0f141b",
+        "tonalRamp": [
+          "#040507",
+          "#07090c",
+          "#0a0d12",
+          "#0d1117",
+          "#4b4f54",
+          "#878a8d",
+          "#c3c4c6",
+          "#e7e8e8"
+        ],
+        "theme": "dark"
+      },
+      "dark-grid": {
+        "role": "neutral",
+        "displayName": "Dark Grid",
+        "canonical": "#18202a",
+        "tonalRamp": [
+          "#06080a",
+          "#0b0e13",
+          "#10151b",
+          "#141b24",
+          "#52585f",
+          "#8c9094",
+          "#c5c7ca",
+          "#e8e9ea"
+        ],
+        "theme": "dark"
+      },
+      "dark-plate-cluster": {
+        "role": "neutral",
+        "displayName": "Dark Plate Cluster",
+        "canonical": "#131a22",
+        "tonalRamp": [
+          "#050608",
+          "#090c0f",
+          "#0c1116",
+          "#10161d",
+          "#4e5359",
+          "#898c90",
+          "#c4c6c8",
+          "#e7e8e9"
+        ],
+        "theme": "dark"
+      },
+      "dark-plate-control": {
+        "role": "neutral",
+        "displayName": "Dark Plate Control",
+        "canonical": "#161c24",
+        "tonalRamp": [
+          "#060709",
+          "#0a0d10",
+          "#0e1217",
+          "#13181f",
+          "#50555b",
+          "#8a8e92",
+          "#c5c6c8",
+          "#e8e8e9"
+        ],
+        "theme": "dark"
+      },
+      "dark-plate-namespace": {
+        "role": "neutral",
+        "displayName": "Dark Plate Namespace",
+        "canonical": "#18212b",
+        "tonalRamp": [
+          "#06080b",
+          "#0b0f13",
+          "#10151c",
+          "#141c25",
+          "#525860",
+          "#8c9095",
+          "#c5c8ca",
+          "#e8e9ea"
+        ],
+        "theme": "dark"
+      },
+      "dark-plate-pool": {
+        "role": "neutral",
+        "displayName": "Dark Plate Pool",
+        "canonical": "#1c2632",
+        "tonalRamp": [
+          "#070a0c",
+          "#0d1116",
+          "#121920",
+          "#18202a",
+          "#555c65",
+          "#8e9298",
+          "#c6c9cc",
+          "#e8e9ea"
+        ],
+        "theme": "dark"
+      },
+      "dark-plate-side": {
+        "role": "neutral",
+        "displayName": "Dark Plate Side",
+        "canonical": "#0a0e13",
+        "tonalRamp": [
+          "#020405",
+          "#040609",
+          "#06090c",
+          "#080c10",
+          "#474a4e",
+          "#848689",
+          "#c2c3c4",
+          "#e6e7e7"
+        ],
+        "theme": "dark"
+      },
+      "dark-plate-border": {
+        "role": "neutral",
+        "displayName": "Dark Plate Border",
+        "canonical": "#334252",
+        "tonalRamp": [
+          "#0d1014",
+          "#171e25",
+          "#212b35",
+          "#2b3846",
+          "#66717d",
+          "#99a0a8",
+          "#ccd0d4",
+          "#ebecee"
+        ],
+        "theme": "dark"
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "Dark Ink",
+        "canonical": "#e6edf3",
+        "tonalRamp": [
+          "#3a3b3d",
+          "#676b6d",
+          "#969a9e",
+          "#c4c9cf",
+          "#ecf2f6",
+          "#f2f6f9",
+          "#f9fafc",
+          "#fcfdfe"
+        ],
+        "theme": "dark"
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "Dark Muted",
+        "canonical": "#a6b3c0",
+        "tonalRamp": [
+          "#2a2d30",
+          "#4b5156",
+          "#6c747d",
+          "#8d98a3",
+          "#bcc6d0",
+          "#d2d9e0",
+          "#e9ecef",
+          "#f6f7f9"
+        ],
+        "theme": "dark"
+      },
+      "dark-body-top": {
+        "role": "neutral",
+        "displayName": "Dark Body Top",
+        "canonical": "#273342",
+        "tonalRamp": [
+          "#0a0d10",
+          "#12171e",
+          "#19212b",
+          "#212b38",
+          "#5d6671",
+          "#9399a0",
+          "#c9ccd0",
+          "#e9ebec"
+        ],
+        "theme": "dark"
+      },
+      "dark-body-front": {
+        "role": "neutral",
+        "displayName": "Dark Body Front",
+        "canonical": "#1d2733",
+        "tonalRamp": [
+          "#070a0d",
+          "#0d1217",
+          "#131921",
+          "#19212b",
+          "#565d66",
+          "#8e9399",
+          "#c6c9cc",
+          "#e8e9eb"
+        ],
+        "theme": "dark"
+      },
+      "dark-body-right": {
+        "role": "neutral",
+        "displayName": "Dark Body Right",
+        "canonical": "#161e28",
+        "tonalRamp": [
+          "#06080a",
+          "#0a0d12",
+          "#0e141a",
+          "#131a22",
+          "#50565e",
+          "#8a8e94",
+          "#c5c7c9",
+          "#e8e8ea"
+        ],
+        "theme": "dark"
+      },
+      "dark-role-external": {
+        "role": "secondary",
+        "displayName": "Dark Role External",
+        "canonical": "#9aa8b8",
+        "tonalRamp": [
+          "#262a2e",
+          "#454c53",
+          "#646d78",
+          "#838f9c",
+          "#b3beca",
+          "#ccd4dc",
+          "#e6e9ed",
+          "#f5f6f8"
+        ],
+        "theme": "dark"
+      },
+      "dark-role-ingress": {
+        "role": "primary",
+        "displayName": "Dark Role Ingress",
+        "canonical": "#60a5fa",
+        "tonalRamp": [
+          "#18293e",
+          "#2b4a70",
+          "#3e6ba2",
+          "#528cd4",
+          "#88bcfb",
+          "#b0d2fc",
+          "#d7e8fe",
+          "#eff6fe"
+        ],
+        "theme": "dark"
+      },
+      "dark-role-compute": {
+        "role": "secondary",
+        "displayName": "Dark Role Compute",
+        "canonical": "#a7b4c4",
+        "tonalRamp": [
+          "#2a2d31",
+          "#4b5158",
+          "#6d757f",
+          "#8e99a7",
+          "#bdc7d3",
+          "#d3dae2",
+          "#e9ecf0",
+          "#f6f8f9"
+        ],
+        "theme": "dark"
+      },
+      "dark-role-data": {
+        "role": "secondary",
+        "displayName": "Dark Role Data",
+        "canonical": "#2dd4bf",
+        "tonalRamp": [
+          "#0b3530",
+          "#145f56",
+          "#1d8a7c",
+          "#26b4a2",
+          "#62dfcf",
+          "#96eadf",
+          "#caf4ef",
+          "#eafbf9"
+        ],
+        "theme": "dark"
+      },
+      "dark-role-model": {
+        "role": "secondary",
+        "displayName": "Dark Role Model",
+        "canonical": "#facc15",
+        "tonalRamp": [
+          "#3e3305",
+          "#705c09",
+          "#a2850e",
+          "#d4ad12",
+          "#fbd950",
+          "#fce68a",
+          "#fef2c4",
+          "#fefae8"
+        ],
+        "theme": "dark"
+      },
+      "dark-role-control": {
+        "role": "secondary",
+        "displayName": "Dark Role Control",
+        "canonical": "#9aa6b4",
+        "tonalRamp": [
+          "#262a2d",
+          "#454b51",
+          "#646c75",
+          "#838d99",
+          "#b3bcc7",
+          "#ccd2da",
+          "#e6e9ec",
+          "#f5f6f8"
+        ],
+        "theme": "dark"
+      },
+      "dark-status-saturated": {
+        "role": "tertiary",
+        "displayName": "Dark Status Saturated",
+        "canonical": "#fb923c",
+        "tonalRamp": [
+          "#3f240f",
+          "#71421b",
+          "#a35f27",
+          "#d57c33",
+          "#fcad6d",
+          "#fdc89e",
+          "#fee4ce",
+          "#fff4ec"
+        ],
+        "theme": "dark"
+      },
+      "dark-status-failing": {
+        "role": "tertiary",
+        "displayName": "Dark Status Failing",
+        "canonical": "#f87171",
+        "tonalRamp": [
+          "#3e1c1c",
+          "#703333",
+          "#a14949",
+          "#d36060",
+          "#fa9494",
+          "#fcb8b8",
+          "#fddcdc",
+          "#fef1f1"
+        ],
+        "theme": "dark"
+      },
+      "dark-status-text-saturated": {
+        "role": "tertiary",
+        "displayName": "Dark Status Text Saturated",
+        "canonical": "#fdba74",
+        "tonalRamp": [
+          "#3f2e1d",
+          "#725434",
+          "#a4794b",
+          "#d79e63",
+          "#fecb97",
+          "#fedcba",
+          "#feeedc",
+          "#fff8f1"
+        ],
+        "theme": "dark"
+      },
+      "dark-status-text-failing": {
+        "role": "tertiary",
+        "displayName": "Dark Status Text Failing",
+        "canonical": "#fca5a5",
+        "tonalRamp": [
+          "#3f2929",
+          "#714a4a",
+          "#a46b6b",
+          "#d68c8c",
+          "#fdbcbc",
+          "#fed2d2",
+          "#fee8e8",
+          "#fff6f6"
+        ],
+        "theme": "dark"
+      },
+      "dark-focus": {
+        "role": "primary",
+        "displayName": "Dark Focus",
+        "canonical": "#93c5fd",
+        "tonalRamp": [
+          "#25313f",
+          "#425972",
+          "#6080a4",
+          "#7da7d7",
+          "#aed4fe",
+          "#c9e2fe",
+          "#e4f0fe",
+          "#f4f9ff"
+        ],
+        "theme": "dark"
+      },
+      "dark-edge-data": {
+        "role": "neutral",
+        "displayName": "Dark Edge Data",
+        "canonical": "#c3cedb",
+        "tonalRamp": [
+          "#313437",
+          "#585d63",
+          "#7f868e",
+          "#a6afba",
+          "#d2dae4",
+          "#e1e6ed",
+          "#f0f3f6",
+          "#f9fafb"
+        ],
+        "theme": "dark"
+      },
+      "dark-edge-control": {
+        "role": "neutral",
+        "displayName": "Dark Edge Control",
+        "canonical": "#8392a3",
+        "tonalRamp": [
+          "#212429",
+          "#3b4249",
+          "#555f6a",
+          "#6f7c8b",
+          "#a2adba",
+          "#c1c8d1",
+          "#e0e4e8",
+          "#f3f4f6"
+        ],
+        "theme": "dark"
+      },
+      "dark-dot-request": {
+        "role": "neutral",
+        "displayName": "Dark Dot Request",
+        "canonical": "#93c5fd",
+        "tonalRamp": [
+          "#25313f",
+          "#425972",
+          "#6080a4",
+          "#7da7d7",
+          "#aed4fe",
+          "#c9e2fe",
+          "#e4f0fe",
+          "#f4f9ff"
+        ],
+        "theme": "dark"
+      },
+      "dark-dot-response": {
+        "role": "neutral",
+        "displayName": "Dark Dot Response",
+        "canonical": "#5eead4",
+        "tonalRamp": [
+          "#183a35",
+          "#2a695f",
+          "#3d988a",
+          "#50c7b4",
+          "#86efdf",
+          "#aef4ea",
+          "#d7faf4",
+          "#effdfb"
+        ],
+        "theme": "dark"
+      },
+      "dark-dot-signal": {
+        "role": "neutral",
+        "displayName": "Dark Dot Signal",
+        "canonical": "#cbd5e1",
+        "tonalRamp": [
+          "#333538",
+          "#5b6065",
+          "#848a92",
+          "#adb5bf",
+          "#d8e0e8",
+          "#e5eaf0",
+          "#f2f4f8",
+          "#fafbfc"
+        ],
+        "theme": "dark"
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Dark Surface",
+        "canonical": "#161d26",
+        "tonalRamp": [
+          "#06070a",
+          "#0a0d11",
+          "#0e1319",
+          "#131920",
+          "#50565c",
+          "#8a8e92",
+          "#c5c6c9",
+          "#e8e8e9"
+        ],
+        "theme": "dark"
+      },
+      "dark-surface-2": {
+        "role": "neutral",
+        "displayName": "Dark Surface 2",
+        "canonical": "#1d2632",
+        "tonalRamp": [
+          "#070a0c",
+          "#0d1116",
+          "#131920",
+          "#19202a",
+          "#565c65",
+          "#8e9298",
+          "#c6c9cc",
+          "#e8e9ea"
+        ],
+        "theme": "dark"
+      },
+      "dark-border": {
+        "role": "neutral",
+        "displayName": "Dark Border",
+        "canonical": "#2c3846",
+        "tonalRamp": [
+          "#0b0e12",
+          "#14191f",
+          "#1d242e",
+          "#25303c",
+          "#616a74",
+          "#969ca2",
+          "#cacdd1",
+          "#eaebec"
+        ],
+        "theme": "dark"
+      },
+      "dark-border-strong": {
+        "role": "neutral",
+        "displayName": "Dark Border Strong",
+        "canonical": "#475668",
+        "tonalRamp": [
+          "#12161a",
+          "#20272f",
+          "#2e3844",
+          "#3c4958",
+          "#75808e",
+          "#a3aab4",
+          "#d1d5d9",
+          "#edeef0"
+        ],
+        "theme": "dark"
+      }
+    },
+    "typographyMeta": {
+      "label-title": {
+        "displayName": "Label Title",
+        "purpose": "Scene component name (world units, scaled for 11px floor)."
+      },
+      "label-detail": {
+        "displayName": "Label Detail",
+        "purpose": "Scene detail line; dropped first in clean embed."
+      },
+      "label-state": {
+        "displayName": "Label State",
+        "purpose": "Scene live state line."
+      },
+      "label-edge": {
+        "displayName": "Label Edge",
+        "purpose": "Protocol name on an edge."
+      },
+      "label-region": {
+        "displayName": "Label Region",
+        "purpose": "Plate corner name."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Stage title in rail."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Panel headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Stage description."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons, tabs, rows."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Hints, legend, specs."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Manifest paths, env values."
+      },
+      "subhead": {
+        "displayName": "Subhead",
+        "purpose": "Inspector component name; stage title in the mobile header."
+      },
+      "base": {
+        "displayName": "Base",
+        "purpose": "Root size and the product name in the top bar."
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel-light",
+        "value": "0 1px 2px rgba(23, 32, 43, 0.06), 0 4px 12px rgba(23, 32, 43, 0.06)",
+        "purpose": "Chrome cards, light."
+      },
+      {
+        "name": "panel-dark",
+        "value": "0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.28)",
+        "purpose": "Chrome cards, dark."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ui-state",
+        "value": "150ms ease-out",
+        "purpose": "Colour transitions on controls."
+      },
+      {
+        "name": "toast",
+        "value": "200ms ease-out, translateY 8px",
+        "purpose": "Toast enter/exit."
+      },
+      {
+        "name": "dot-speed",
+        "value": "7 world units/s",
+        "purpose": "Request/response dots."
+      },
+      {
+        "name": "signal-speed",
+        "value": "5 world units/s",
+        "purpose": "Scaler poll signals on control edges."
+      },
+      {
+        "name": "eco-frame-cap",
+        "value": "32ms min frame (~30fps); fps=60 lifts it",
+        "purpose": "Default render throttle."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "no dot/signal spawn, CSS transitions 0ms",
+        "purpose": "prefers-reduced-motion; state still updates."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow-desktop",
+        "value": "1180px"
+      },
+      {
+        "name": "phone",
+        "value": "720px"
+      }
+    ],
+    "lineWeights": {
+      "grid": 0.022,
+      "plateBorder": 0.035,
+      "edgeData": 0.075,
+      "edgeControl": {
+        "width": 0.06,
+        "dash": 0.3,
+        "gap": 0.2
+      },
+      "controllerOutline": {
+        "width": 0.05,
+        "dash": 0.22,
+        "gap": 0.14
+      },
+      "statusRing": {
+        "width": 0.1,
+        "pad": 0.2
+      },
+      "selectionRing": {
+        "width": 0.06,
+        "pad": 0.4
+      },
+      "arrow": {
+        "length": 0.42,
+        "width": 0.38
+      },
+      "labelHalo": "0.22 × font size, min 2px"
+    },
+    "scene": {
+      "projection": "orthographic isometric, beta=acos(1/√3)",
+      "lid": 0.08,
+      "pod": {
+        "size": 0.46,
+        "pitch": 0.6
+      },
+      "dim": {
+        "light": 0.62,
+        "dark": 0.6
+      },
+      "minLabelPx": 11,
+      "maxLabelScale": 2,
+      "export": "1600×900, 4% margin"
+    }
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Standalone toolbar and load actions (Pause, Export PNG, Burst, Drain).",
+      "html": "<button class=\"ds-btn\">Export PNG</button> <button class=\"ds-btn\" aria-pressed=\"true\">Auto waves</button> <button class=\"ds-btn\" disabled>Drain</button>",
+      "css": ":host{--surface:#ffffff;--surface-2:#eef1f4;--border:#d3d9e0;--border-strong:#aab4bf;--ink:#17202b;--muted:#4b5866;--focus:#2563eb;--accent:#1d4ed8;--sim-bg:#e9edf2;font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:var(--ink)} .ds-btn{font:500 13px/1 Archivo,'Helvetica Neue',Arial,sans-serif;height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--ink);cursor:pointer;transition:background-color 150ms ease-out,border-color 150ms ease-out}.ds-btn:hover:not(:disabled),.ds-btn[aria-pressed=true]{background:var(--surface-2);border-color:var(--border-strong)}.ds-btn:active:not(:disabled){background:var(--border)}.ds-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.ds-btn:disabled{opacity:.55;cursor:not-allowed}"
+    },
+    {
+      "name": "Stage tabs",
+      "kind": "nav",
+      "refersTo": "stage-tab",
+      "description": "Stage switcher in the top bar; selected tab is solid ink.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab\" role=\"tab\">01 CPU HPA</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"true\">02 HTTP scale-to-zero</button><button class=\"ds-tab\" role=\"tab\">03 Queue + workers</button></div>",
+      "css": ":host{--surface:#ffffff;--surface-2:#eef1f4;--border:#d3d9e0;--border-strong:#aab4bf;--ink:#17202b;--muted:#4b5866;--focus:#2563eb;--accent:#1d4ed8;--sim-bg:#e9edf2;font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:var(--ink)} .ds-tabs{display:flex;gap:2px}.ds-tab{font:500 13px/1 Archivo,sans-serif;height:32px;padding:0 11px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;transition:background-color 150ms ease-out,color 150ms ease-out}.ds-tab:hover{background:var(--surface-2);color:var(--ink)}.ds-tab[aria-selected=true]{background:var(--ink);color:var(--surface)}.ds-tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Mode switch",
+      "kind": "chip",
+      "refersTo": "segmented-option-selected",
+      "description": "Simulation | Live segmented control.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">Simulation</button><button aria-pressed=\"false\">Live</button></div>",
+      "css": ":host{--surface:#ffffff;--surface-2:#eef1f4;--border:#d3d9e0;--border-strong:#aab4bf;--ink:#17202b;--muted:#4b5866;--focus:#2563eb;--accent:#1d4ed8;--sim-bg:#e9edf2;font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:var(--ink)} .ds-seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--border);border-radius:6px;background:var(--surface)}.ds-seg button{font:500 13px/1 Archivo,sans-serif;height:26px;padding:0 10px;border:0;border-radius:4px;background:transparent;color:var(--muted);cursor:pointer}.ds-seg button:hover{color:var(--ink);background:var(--surface-2)}.ds-seg button[aria-pressed=true]{background:var(--ink);color:var(--surface)}.ds-seg button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Rail panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Paper card for the rail and footer; carries the load slider.",
+      "html": "<section class=\"ds-panel\"><h2>Load</h2><div class=\"ds-field\"><label>Users</label><output>87</output></div><input type=\"range\" value=\"45\"><p class=\"ds-hint\">Auto waves ramp between 10 and 90 users every two minutes.</p></section>",
+      "css": ":host{--surface:#ffffff;--surface-2:#eef1f4;--border:#d3d9e0;--border-strong:#aab4bf;--ink:#17202b;--muted:#4b5866;--focus:#2563eb;--accent:#1d4ed8;--sim-bg:#e9edf2;font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:var(--ink)} .ds-panel{width:272px;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 1px 2px rgba(23,32,43,.06),0 4px 12px rgba(23,32,43,.06)}.ds-panel h2{margin:0 0 10px;font-size:13px;font-weight:600}.ds-field{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}.ds-field label{color:var(--muted)}.ds-field output{font-weight:500;font-variant-numeric:tabular-nums}.ds-panel input{width:100%;height:24px;accent-color:var(--accent)}.ds-panel input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.ds-hint{margin:10px 0 0;font-size:12px;line-height:1.45;color:var(--muted)}"
+    },
+    {
+      "name": "Component row",
+      "kind": "custom",
+      "refersTo": "component-row",
+      "description": "Component list entry with role swatch.",
+      "html": "<button class=\"ds-comp\" data-role=\"ingress\"><span class=\"n\">HTTP interceptor</span><span class=\"k\">Deployment</span></button><button class=\"ds-comp\" data-role=\"model\" aria-pressed=\"true\"><span class=\"n\">mock-vllm</span><span class=\"k\">Deployment</span></button>",
+      "css": ":host{--surface:#ffffff;--surface-2:#eef1f4;--border:#d3d9e0;--border-strong:#aab4bf;--ink:#17202b;--muted:#4b5866;--focus:#2563eb;--accent:#1d4ed8;--sim-bg:#e9edf2;font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:var(--ink)} .ds-comp{width:260px;min-height:32px;display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);font:500 13px/1.3 Archivo,sans-serif;text-align:left;cursor:pointer}.ds-comp::before{content:'';width:10px;height:6px;background:#475569}.ds-comp[data-role=ingress]::before{background:#2563eb}.ds-comp[data-role=model]::before{background:#b7860b}.ds-comp .n{flex:1}.ds-comp .k{font-size:12px;font-weight:400;color:var(--muted)}.ds-comp:hover{background:var(--surface-2)}.ds-comp[aria-pressed=true]{background:var(--surface-2);border-color:var(--border-strong)}.ds-comp:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Mode tag + sim line",
+      "kind": "chip",
+      "refersTo": "mode-tag",
+      "description": "Always-visible simulation label.",
+      "html": "<p class=\"ds-sim\"><span class=\"ds-tag\">Simulation</span>Modelled from the stage manifests, not measured</p>",
+      "css": ":host{--surface:#ffffff;--surface-2:#eef1f4;--border:#d3d9e0;--border-strong:#aab4bf;--ink:#17202b;--muted:#4b5866;--focus:#2563eb;--accent:#1d4ed8;--sim-bg:#e9edf2;font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:var(--ink)} .ds-sim{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}.ds-tag{font-size:12px;font-weight:600;line-height:1;padding:4px 8px;border-radius:4px;border:1px solid var(--border);background:var(--sim-bg);color:var(--ink)}"
+    },
+    {
+      "name": "Scene block",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Isometric deployment block: neutral body, role lid, saturated ring, upright haloed label (flat SVG approximation).",
+      "html": "<svg class=\"ds-block\" viewBox=\"0 0 220 150\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"220\" height=\"150\" fill=\"#eff2f6\"/><polygon points=\"40,98 110,60 180,98 110,136\" fill=\"none\" stroke=\"#ea580c\" stroke-width=\"4\"/><polygon points=\"60,98 110,72 160,98 110,124\" fill=\"#f8efd2\"/><polygon points=\"60,98 110,124 110,134 60,108\" fill=\"#b7860b\"/><polygon points=\"110,124 160,98 160,108 110,134\" fill=\"#9c7209\"/><text x=\"12\" y=\"26\" font-family=\"Archivo,sans-serif\" font-weight=\"600\" font-size=\"15\" fill=\"#17202b\" stroke=\"#eff2f6\" stroke-width=\"3\" paint-order=\"stroke\">mock-vllm</text><text x=\"12\" y=\"44\" font-family=\"Archivo,sans-serif\" font-weight=\"500\" font-size=\"12\" fill=\"#c2410c\">28 waiting</text></svg>",
+      "css": ".ds-block{width:220px;height:150px;display:block}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Ink confirmation toast (export, embed URL copied).",
+      "html": "<div class=\"ds-toast\">Exported stage 02 as a 1600×900 PNG</div>",
+      "css": ":host{--surface:#ffffff;--surface-2:#eef1f4;--border:#d3d9e0;--border-strong:#aab4bf;--ink:#17202b;--muted:#4b5866;--focus:#2563eb;--accent:#1d4ed8;--sim-bg:#e9edf2;font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:var(--ink)} .ds-toast{display:inline-block;padding:8px 12px;border-radius:6px;background:var(--ink);color:var(--surface);font-size:13px;animation:ds-in 200ms ease-out}@keyframes ds-in{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){.ds-toast{animation:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Drafting Table",
+    "overview": "**Creative North Star: \"The Drafting Table\"**\n\nAn isometric system-design drawing laid on pale cool paper. Every block is a Kubernetes object from the stage manifests and every line is a protocol. Space is organised as flat inset plates (cluster, control plane, namespace, node pool) with hairline borders and corner labels. Deployments sit on those plates as low blocks whose lids carry the role colour, and pods are small cubes on top of the lids. The camera is a true orthographic isometric view (beta = acos(1/√3)), so nothing gets perspective drama. Depth comes only from three flat face tones per block, with no lighting.\n\nColour and motion carry state and nothing else. Role hue says what a thing is, orange and red say it is saturated or failing, and moving dots are requests, responses and scaler polls. The interface chrome (top bar, right rail, footer legend) is plain white paper cards that keep out of the drawing's way. The dark theme swaps the paper for blueprint slate and keeps every role.",
+    "keyCharacteristics": [
+      "Unlit, vertex-coloured geometry: a top, front and right face tone per box, with no shadows or specular highlights in the scene.",
+      "Role is carried by the lid, never the whole body. Bodies stay neutral paper.",
+      "Upright, screen-aligned labels with a halo in the plate colour, each placed in a reserved slot.",
+      "Data edges are solid with arrowheads. Control and metric edges are dashed.",
+      "Chrome is quiet, flat cards with a single ink-filled selected state."
+    ],
+    "rules": [
+      {
+        "name": "The Lid Carries the Role Rule",
+        "body": "Role hue appears only on the lid (tint on top, hue on front), the component list swatch and the legend. Bodies, plates and chrome never take a role colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Alarm Is Earned Rule",
+        "body": "Orange and red mean only saturated and failing state, as rings, waiting tokens and state text. No decorative element may use them.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fade, Don't Hide Rule",
+        "body": "A component a stage doesn't use stays in place, blended 60–62% toward the plate beneath it (`dim` 0.62 light, 0.6 dark). Its label drops to muted ink instead of fading, so it stays legible.",
+        "section": "colors"
+      },
+      {
+        "name": "The Eleven Pixel Floor Rule",
+        "body": "Scene labels aim for at least 11px on screen for the smallest label (edge/region). Label scale grows in 0.05 steps up to 2×, and stops at the step before any new collision between component labels.",
+        "section": "typography"
+      },
+      {
+        "name": "The Upright Ink Rule",
+        "body": "Scene text is always billboarded, screen-aligned and drawn in a later rendering group, so geometry never covers it. A halo in the colour of the plate beneath (stroke width 0.22 × font size, minimum 2px) lets it cross lines and overhang a plate edge. Text never lies on the ground plane.",
+        "section": "typography"
+      },
+      {
+        "name": "The Three Faces Rule",
+        "body": "Every 3D form is unlit, with exactly three flat face colours. Adding lights, gradients or glow breaks the drawing.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** map every block, edge and label to a real object, process or protocol in the stage manifests.",
+      "**Do** keep role colour on the lid and the matching swatch/legend glyph only.",
+      "**Do** use `status-text-*` (not `status-*`) when state is written as text.",
+      "**Do** dim unused components toward their plate and keep their label in muted ink.",
+      "**Do** keep the Simulation/Live tag visible in every mode, including the clean embed.",
+      "**Do** define every new colour in both palettes, light and dark."
+    ],
+    "donts": [
+      "**Don't** add lighting, shadows, glow or gradients to scene geometry.",
+      "**Don't** lay text on the ground plane or let geometry cover a label.",
+      "**Don't** use orange or red for anything other than saturated or failing state.",
+      "**Don't** show latency, cost or throughput numbers in simulation mode.",
+      "**Don't** let any chrome other than the title chip appear in a clean embed."
+    ]
+  }
+}
