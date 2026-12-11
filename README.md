@@ -20,6 +20,7 @@
   <a href="#evolutionary-stages">Stages</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#stage-05-architecture">Architecture</a> ·
+  <a href="#write-ups">Write-ups</a> ·
   <a href="#3d-visualizer">3D Visualizer</a> ·
   <a href="#repository-layout">Layout</a> ·
   <a href="https://vokythoai.github.io/chatbot-scale-lab/">Live Demo ↗</a>
@@ -38,6 +39,16 @@
 Standard Kubernetes CPU autoscaling breaks on AI chatbots. Because LLM backends spend almost their entire request lifetime waiting on upstream token streaming, CPU stays near 1% while worker pools saturate and users hit `504 Gateway Timeout`.
 
 Chatbot Scale Lab reproduces that failure locally on `kind` and walks through five concrete architecture stages to fix it. Every stage ships runnable Go microservices, Kubernetes and KEDA manifests, a concurrent load generator (`cmd/loadgen`), and a Babylon.js 3D visualizer that runs either as a browser simulation or connected live to your local cluster.
+
+## Write-ups
+
+Each stage has an article on [vokythoai.dev](https://vokythoai.dev/) with the A/B benchmark behind it, measured with the harness in [`bench/`](bench):
+
+1. [Part 1: Why CPU HPA fails for AI chatbots](https://vokythoai.dev/issues/chatbot-scale-01-cpu-hpa-blind-spot/) (Stage 01, `make bench-p1`)
+2. [Part 2: KEDA HTTP Add-on and scale-to-zero](https://vokythoai.dev/issues/chatbot-scale-02-keda-http-scale-to-zero/) (Stage 02, `make bench-p2`)
+3. [Part 3: Decoupling the streaming gateway with Redis Streams](https://vokythoai.dev/issues/chatbot-scale-03-decoupled-gateway-redis-streams/) (Stage 03, `make bench-p3`)
+4. Part 4: Scaling vLLM on GPU metrics, Cron pre-warm and pause pods (coming next)
+5. Part 5: Production SSE, guardrails and three-tier memory (coming next)
 
 ## Quick Start
 
