@@ -28,7 +28,10 @@
 
 <p align="center">
   <a href="https://vokythoai.github.io/chatbot-scale-lab/?stage=5">
-    <img src="docs/assets/preview-stage-05.png" alt="Chatbot Scale Lab Stage 05 3D Architecture: HTTP SSE, Guardrails, Valkey 3-Tier Memory, KEDA Prometheus, and vLLM GPU Engine" width="880" />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-stage-05-dark.png" />
+      <img src="docs/assets/preview-stage-05-light.png" alt="Chatbot Scale Lab Stage 05 system diagram: users stream over HTTP SSE to chatbot-api, jobs flow through a Redis Stream to KEDA-scaled rag-workers and mock-vLLM, with Valkey cache, pgvector memory, Floci archive and pause pods" width="880" />
+    </picture>
   </a>
 </p>
 
